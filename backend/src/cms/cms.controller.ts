@@ -10,6 +10,11 @@ export class CmsController {
     return this.cms.listBanners();
   }
 
+  @Get('settings')
+  settings() {
+    return this.cms.publicSettings();
+  }
+
   @Get('faqs')
   faqs() {
     return this.cms.listFaqs();

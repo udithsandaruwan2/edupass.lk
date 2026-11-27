@@ -41,7 +41,10 @@ Seed: set `SEED_QA=false` in production to skip sample users/seminars (plans/ban
 
 ## G6 release checklist (human)
 
+Canonical Phase-10 checklist: `project/05-plan/G6-release-ready.md`.
+
 - [ ] Smoke bank path + self-register on `development` / staging
+- [ ] Counter receipt path (Playwright `e2e/counter-receipt.spec.ts`)
 - [ ] Changelog reviewed (`CHANGELOG.md` Unreleased)
 - [ ] Env: `VITE_USE_MOCKS=false`, SMTP if mail required, `SEED_QA=false` for prod seed
 - [ ] Approve G6 in `project/STATE.md`
@@ -51,11 +54,13 @@ Seed: set `SEED_QA=false` in production to skip sample users/seminars (plans/ban
 ## Smoke after deploy
 
 ```bash
-curl -sf "$API/health"
-npm run test:playwright --workspace=frontend   # API_BASE_URL=$API_ORIGIN
+./scripts/staging-smoke.sh "$API_ORIGIN" "$WEB_ORIGIN"
+# or:
+curl -sf "$API/api/health"
+API_BASE_URL=$API_ORIGIN npx playwright test --config frontend/playwright.config.ts
 ```
 
-Manual: student bank checkout → organiser approve slip → ticket appears → check-in once.
+Manual: student bank checkout → organiser approve slip → ticket appears → check-in once · cashier sale → student Payments receipt.
 
 ## Rollback
 

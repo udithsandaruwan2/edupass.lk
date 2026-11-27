@@ -14,4 +14,5 @@ Rules:
 
 | Spec | Feature | Status | Tasks |
 |---|---|---|---|
-| — | — | — | — |
+| `FEAT-029-campus-lms.md` | Campus LMS | in build | T-057 |
+| `FEAT-031-counter-pos.md` | Counter POS (FEAT-031…038) | proposed | T-060…T-072 |

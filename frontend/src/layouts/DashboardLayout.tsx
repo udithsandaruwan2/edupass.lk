@@ -1,10 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import {
-  BadgeDollarSign, BadgePercent, BarChart3, Bell, BookOpenCheck, CalendarCheck, CalendarClock, CalendarPlus, CircleHelp, ClipboardList,
-  CreditCard, FileBarChart, FileText, FolderTree, Gauge, Heart, History, Image, LayoutDashboard, LifeBuoy, LogOut, Menu,
-  Moon, Megaphone, PieChart, ReceiptText, RotateCcw, ScanLine, Settings, ShoppingCart, Sun, Tags, Ticket, TicketCheck,
-  TrendingUp, User, UserCog, Users, UsersRound, Wallet, Warehouse, X, type LucideIcon,
+  BadgeDollarSign,
+  Bell,
+  BookOpenCheck,
+  CalendarDays,
+  CircleHelp,
+  ClipboardList,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  ReceiptText,
+  ScanLine,
+  Settings,
+  Sun,
+  Ticket,
+  TicketCheck,
+  User,
+  UserCog,
+  Users,
+  UsersRound,
+  Wallet,
+  X,
+  type LucideIcon,
 } from 'lucide-react';
 import { DEMO_ACCOUNTS, ROLE_HOME, ROLE_LABEL, hasEntitlement, useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
@@ -13,6 +33,7 @@ import type { Role } from '../types';
 import { relativeTime } from '../utils/date';
 import { Logo } from '../components/Navbar';
 import { IconButton } from '../components/ui/Button';
+import { Select } from '../components/ui/Field';
 import { MenuItem, Popover } from '../components/ui/Menu';
 import { Avatar } from '../components/ui/Primitives';
 
@@ -21,109 +42,128 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   end?: boolean;
+  /** Highlight this item when the path starts with any of these prefixes */
+  alsoActiveFor?: string[];
+  /** Only shown when the organiser has INSTITUTE entitlement */
+  instituteOnly?: boolean;
 }
 
+/**
+ * Sidebar stays short: primary daily work only.
+ * Secondary pages live under each role’s Settings hub.
+ */
 export const NAV: Record<Role, { title: string; items: NavItem[] }[]> = {
   student: [
-    { title: '', items: [{ to: '/student', label: 'Overview', icon: LayoutDashboard, end: true }] },
     {
-      title: 'Bookings',
+      title: '',
       items: [
-        { to: '/student/bookings', label: 'My bookings', icon: ClipboardList },
-        { to: '/student/upcoming', label: 'Upcoming seminars', icon: CalendarClock },
-        { to: '/student/past', label: 'Past seminars', icon: CalendarCheck },
-        { to: '/student/history', label: 'Booking history', icon: History },
-      ],
-    },
-    {
-      title: 'Tickets',
-      items: [
+        { to: '/student', label: 'Overview', icon: LayoutDashboard, end: true },
+        { to: '/student/calendar', label: 'Calendar', icon: CalendarDays },
         { to: '/student/tickets', label: 'My tickets', icon: Ticket },
-        { to: '/student/class-fees', label: 'My class fees', icon: Wallet },
-        { to: '/student/learning', label: 'Class learning', icon: FileText },
-        { to: '/student/saved', label: 'Saved seminars', icon: Heart },
-        { to: '/cart', label: 'Cart & checkout', icon: ShoppingCart },
-      ],
-    },
-    {
-      title: 'Account',
-      items: [
-        { to: '/student/notifications', label: 'Notifications', icon: Bell },
-        { to: '/student/profile', label: 'Profile', icon: User },
-        { to: '/student/settings', label: 'Settings', icon: Settings },
-        { to: '/student/support', label: 'Help & support', icon: LifeBuoy },
+        {
+          to: '/student/payments',
+          label: 'Payments',
+          icon: Wallet,
+          alsoActiveFor: ['/student/class-fees', '/student/payments/receipts'],
+        },
+        { to: '/student/learning', label: 'Learning', icon: FileText },
+        {
+          to: '/student/settings',
+          label: 'Settings',
+          icon: Settings,
+          alsoActiveFor: [
+            '/student/bookings',
+            '/student/upcoming',
+            '/student/past',
+            '/student/history',
+            '/student/orders',
+            '/student/saved',
+            '/student/notifications',
+            '/student/profile',
+            '/student/support',
+            '/student/transactions',
+          ],
+        },
       ],
     },
   ],
   organiser: [
-    { title: '', items: [{ to: '/organiser', label: 'Overview', icon: LayoutDashboard, end: true }] },
     {
-      title: 'Seminars',
+      title: '',
       items: [
-        { to: '/organiser/seminars', label: 'Seminar management', icon: BookOpenCheck, end: true },
-        { to: '/organiser/seminars/new', label: 'Create seminar', icon: CalendarPlus },
-        { to: '/organiser/tickets', label: 'Ticket types & pricing', icon: Tags },
-        { to: '/organiser/availability', label: 'Ticket availability', icon: Warehouse },
-      ],
-    },
-    {
-      title: 'Attendance',
-      items: [
+        { to: '/organiser', label: 'Overview', icon: LayoutDashboard, end: true },
+        { to: '/organiser/calendar', label: 'Calendar', icon: CalendarDays },
+        { to: '/organiser/seminars', label: 'Seminars', icon: BookOpenCheck },
         { to: '/organiser/bookings', label: 'Bookings', icon: ClipboardList },
-        { to: '/organiser/attendees', label: 'Attendees', icon: UsersRound },
-        { to: '/organiser/check-in', label: 'QR check-in', icon: ScanLine },
-      ],
-    },
-    {
-      title: 'Insights',
-      items: [
-        { to: '/organiser/revenue', label: 'Revenue analytics', icon: TrendingUp },
-        { to: '/organiser/reports', label: 'Sales reports', icon: FileBarChart },
-        { to: '/organiser/performance', label: 'Event performance', icon: Gauge },
-      ],
-    },
-    {
-      title: 'Organisation',
-      items: [
-        { to: '/organiser/lecturers', label: 'Lecturers', icon: Users },
-        { to: '/organiser/notifications', label: 'Notifications', icon: Bell },
-        { to: '/organiser/profile', label: 'Organiser profile', icon: User },
-        { to: '/organiser/settings', label: 'Settings', icon: Settings },
-      ],
-    },
-    {
-      title: 'Institute',
-      items: [
-        { to: '/organiser/classes', label: 'Classes', icon: BookOpenCheck },
-        { to: '/organiser/roster', label: 'Roster', icon: UsersRound },
-        { to: '/organiser/class-attendance', label: 'Class attendance', icon: ClipboardList },
-        { to: '/organiser/fees', label: 'Class fees', icon: ReceiptText },
-        { to: '/organiser/lms', label: 'LMS', icon: FileText },
-        { to: '/organiser/plan', label: 'Plan & usage', icon: BadgePercent },
-        { to: '/organiser/staff', label: 'Staff', icon: UserCog },
+        { to: '/organiser/check-in', label: 'Check-in', icon: ScanLine },
+        {
+          to: '/organiser/classes',
+          label: 'Courses',
+          icon: UsersRound,
+          instituteOnly: true,
+        },
+        {
+          to: '/cashier',
+          label: 'Counter',
+          icon: BadgeDollarSign,
+          instituteOnly: true,
+        },
+        {
+          to: '/organiser/settings',
+          label: 'Settings',
+          icon: Settings,
+          alsoActiveFor: [
+            '/organiser/tickets',
+            '/organiser/availability',
+            '/organiser/attendees',
+            '/organiser/revenue',
+            '/organiser/reports',
+            '/organiser/performance',
+            '/organiser/lecturers',
+            '/organiser/notifications',
+            '/organiser/profile',
+            '/organiser/roster',
+            '/organiser/class-attendance',
+            '/organiser/fees',
+            '/organiser/plan',
+            '/organiser/staff',
+          ],
+        },
       ],
     },
   ],
   lecturer: [
-    { title: '', items: [{ to: '/lecturer', label: 'Overview', icon: LayoutDashboard, end: true }] },
     {
-      title: 'Institute',
+      title: '',
       items: [
-        { to: '/lecturer/classes', label: 'Classes', icon: BookOpenCheck },
-        { to: '/lecturer/lms', label: 'LMS modules', icon: FileText },
-      ],
-    },
-    {
-      title: 'Account',
-      items: [
-        { to: '/lecturer/settings', label: 'Settings', icon: Settings },
+        { to: '/lecturer', label: 'Overview', icon: LayoutDashboard, end: true },
+        { to: '/lecturer/calendar', label: 'Calendar', icon: CalendarDays },
+        { to: '/lecturer/classes', label: 'Courses', icon: BookOpenCheck },
+        {
+          to: '/lecturer/settings',
+          label: 'Settings',
+          icon: Settings,
+          alsoActiveFor: ['/lecturer/roster', '/lecturer/class-attendance'],
+        },
       ],
     },
   ],
   scanner: [
     {
       title: '',
-      items: [{ to: '/organiser/check-in', label: 'QR check-in', icon: ScanLine, end: true }],
+      items: [{ to: '/organiser/check-in', label: 'Check-in', icon: ScanLine, end: true }],
+    },
+  ],
+  cashier: [
+    {
+      title: '',
+      items: [
+        { to: '/cashier', label: 'Sell', icon: BadgeDollarSign, end: true },
+        { to: '/cashier/students', label: 'Students', icon: Users },
+        { to: '/cashier/scan', label: 'Scan', icon: ScanLine },
+        { to: '/cashier/activity', label: 'Activity', icon: ClipboardList },
+        { to: '/cashier/report', label: 'Report', icon: ReceiptText },
+      ],
     },
   ],
   admin: [
@@ -131,47 +171,28 @@ export const NAV: Record<Role, { title: string; items: NavItem[] }[]> = {
       title: '',
       items: [
         { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-        { to: '/admin/revenue', label: 'Revenue overview', icon: PieChart },
-      ],
-    },
-    {
-      title: 'People',
-      items: [
-        { to: '/admin/users', label: 'User management', icon: UserCog },
+        { to: '/admin/users', label: 'Users', icon: UserCog },
         { to: '/admin/organisers', label: 'Organisers', icon: Users },
-      ],
-    },
-    {
-      title: 'Catalogue',
-      items: [
         { to: '/admin/seminars', label: 'Seminars', icon: BookOpenCheck },
-        { to: '/admin/categories', label: 'Categories', icon: FolderTree },
-      ],
-    },
-    {
-      title: 'Sales',
-      items: [
         { to: '/admin/bookings', label: 'Bookings', icon: ClipboardList },
         { to: '/admin/tickets', label: 'Tickets', icon: TicketCheck },
-        { to: '/admin/payments', label: 'Payment records', icon: CreditCard },
-        { to: '/admin/refunds', label: 'Refund requests', icon: RotateCcw },
-      ],
-    },
-    {
-      title: 'Content',
-      items: [
-        { to: '/admin/content', label: 'Content & FAQ', icon: FileText },
-        { to: '/admin/banners', label: 'Homepage banners', icon: Image },
-        { to: '/admin/notifications', label: 'Notifications', icon: Megaphone },
-      ],
-    },
-    {
-      title: 'Platform',
-      items: [
-        { to: '/admin/reports', label: 'Reports & analytics', icon: BarChart3 },
-        { to: '/admin/plans', label: 'Subscription plans', icon: BadgeDollarSign },
-        { to: '/admin/settings', label: 'Platform settings', icon: Settings },
-        { to: '/admin/profile', label: 'Admin profile', icon: User },
+        {
+          to: '/admin/settings',
+          label: 'Settings',
+          icon: Settings,
+          alsoActiveFor: [
+            '/admin/payments',
+            '/admin/refunds',
+            '/admin/categories',
+            '/admin/content',
+            '/admin/banners',
+            '/admin/notifications',
+            '/admin/revenue',
+            '/admin/reports',
+            '/admin/plans',
+            '/admin/profile',
+          ],
+        },
       ],
     },
   ],
@@ -183,19 +204,23 @@ const ROLE_ICONS: Record<Role, LucideIcon> = {
   admin: ReceiptText,
   lecturer: Users,
   scanner: ScanLine,
+  cashier: BadgeDollarSign,
 };
 
-const INSTITUTE_NAV_TITLE = 'Institute';
-
 function navForRole(role: Role, showInstitute: boolean) {
-  if (role === 'scanner') return NAV.scanner;
-  if (role === 'lecturer') return NAV.lecturer;
-  if (role !== 'organiser') return NAV[role];
-  return NAV.organiser.filter((section) => section.title !== INSTITUTE_NAV_TITLE || showInstitute);
+  const sections = NAV[role];
+  if (role !== 'organiser') return sections;
+  return sections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.instituteOnly || showInstitute),
+    }))
+    .filter((section) => section.items.length > 0);
 }
 
 const Sidebar: React.FC<{ role: Role; onNavigate?: () => void }> = ({ role, onNavigate }) => {
   const { user, usingMocks } = useAuth();
+  const { pathname } = useLocation();
   // API sessions always carry entitlements; mock demo organisers omit them → show institute for local demo only
   const showInstitute =
     role === 'organiser' &&
@@ -208,17 +233,21 @@ const Sidebar: React.FC<{ role: Role; onNavigate?: () => void }> = ({ role, onNa
         <div key={section.title || i}>
           {section.title && <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted">{section.title}</p>}
           <ul className="space-y-0.5">
-            {section.items.map(({ to, label, icon: Icon, end }) => (
+            {section.items.map(({ to, label, icon: Icon, end, alsoActiveFor }) => (
               <li key={to}>
                 <NavLink
                   to={to}
                   end={end}
                   onClick={onNavigate}
-                  className={({ isActive }) =>
-                    `flex h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors ${
-                      isActive ? 'bg-brand/10 text-brand-strong' : 'text-muted hover:bg-surface-2 hover:text-fg'
-                    }`
-                  }
+                  className={({ isActive }) => {
+                    const fromHub = alsoActiveFor?.some(
+                      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+                    );
+                    const active = isActive || Boolean(fromHub);
+                    return `flex h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors ${
+                      active ? 'bg-brand/10 text-brand-strong' : 'text-muted hover:bg-surface-2 hover:text-fg'
+                    }`;
+                  }}
                 >
                   <Icon className="size-4.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{label}</span>
@@ -300,32 +329,33 @@ export const RoleSwitcher: React.FC<{ compact?: boolean }> = ({ compact }) => {
   const navigate = useNavigate();
   if (!usingMocks) return null;
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor="role-switch" className={compact ? 'sr-only' : 'hidden text-xs font-semibold text-muted xl:block'}>
-        Mock role
-      </label>
-      <select
-        id="role-switch"
-        value={user?.role}
-        onChange={(e) => {
-          const role = e.target.value as Role;
-          switchRole(role);
-          navigate(ROLE_HOME[role]);
-        }}
-        className="h-9 rounded-md border border-line bg-surface px-2 text-sm font-semibold text-fg"
-      >
-        {(Object.keys(DEMO_ACCOUNTS) as Role[]).map((r) => (
-          <option key={r} value={r}>{ROLE_LABEL[r]}</option>
-        ))}
-      </select>
-    </div>
+    <Select
+      label="Mock role"
+      hideLabel
+      className={compact ? 'w-36' : 'w-44'}
+      value={user?.role}
+      onValueChange={(next) => {
+        const role = next as Role;
+        switchRole(role);
+        navigate(ROLE_HOME[role]);
+      }}
+      options={(Object.keys(DEMO_ACCOUNTS) as Role[]).map((r) => ({
+        value: r,
+        label: ROLE_LABEL[r],
+      }))}
+    />
   );
 };
 
 export const DashboardLayout: React.FC<{ role: Role }> = ({ role: layoutRole }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { user } = useAuth();
-  const role = user?.role === 'scanner' ? 'scanner' : layoutRole;
+  const role =
+    user?.role === 'scanner'
+      ? 'scanner'
+      : user?.role === 'cashier'
+        ? 'cashier'
+        : layoutRole;
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -420,9 +450,27 @@ export const DashboardLayout: React.FC<{ role: Role }> = ({ role: layoutRole }) 
                       <p className="truncate text-xs text-muted">{user?.email}</p>
                     </div>
                     <div className="pt-1.5">
-                      <MenuItem icon={<User className="size-4" aria-hidden="true" />} onClick={() => { close(); navigate(`/${role}/profile`); }}>Profile</MenuItem>
-                      {role !== 'admin' && (
-                        <MenuItem icon={<Settings className="size-4" aria-hidden="true" />} onClick={() => { close(); navigate(`/${role}/settings`); }}>Settings</MenuItem>
+                      {(role === 'student' || role === 'organiser' || role === 'admin') && (
+                        <MenuItem
+                          icon={<User className="size-4" aria-hidden="true" />}
+                          onClick={() => {
+                            close();
+                            navigate(`/${role}/profile`);
+                          }}
+                        >
+                          Profile
+                        </MenuItem>
+                      )}
+                      {role !== 'scanner' && (
+                        <MenuItem
+                          icon={<Settings className="size-4" aria-hidden="true" />}
+                          onClick={() => {
+                            close();
+                            navigate(`/${role}/settings`);
+                          }}
+                        >
+                          Settings
+                        </MenuItem>
                       )}
                       <MenuItem icon={<LogOut className="size-4" aria-hidden="true" />} onClick={() => { close(); navigate('/logout'); }}>Log out</MenuItem>
                     </div>

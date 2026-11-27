@@ -211,6 +211,7 @@ export const AttendeesPage: React.FC = () => {
             holderName: t.holderName,
             status: mapApiTicketStatus(t.status),
             checkedInAt: t.checkedInAt ?? undefined,
+            source: t.source,
           })),
         );
       })
@@ -249,6 +250,7 @@ export const AttendeesPage: React.FC = () => {
               holderName: t.holderName,
               status: mapApiTicketStatus(t.status),
               checkedInAt: t.checkedInAt ?? undefined,
+              source: t.source,
             })),
           );
         }
@@ -261,10 +263,10 @@ export const AttendeesPage: React.FC = () => {
     toast(r.message, { tone: r.ok ? 'success' : 'error' });
   };
 
-  const columns: Column<Ticket>[] = [
+  const columns: Column<Ticket & { source?: string }>[] = [
     { key: 'name', header: 'Attendee', sortValue: (t) => t.holderName, render: (t) => <span className="font-semibold text-fg">{t.holderName}</span> },
     { key: 'seminar', header: 'Seminar', sortValue: (t) => catalog.seminarById.get(t.seminarId)?.title ?? '', render: (t) => <span className="line-clamp-1">{catalog.seminarById.get(t.seminarId)?.title}</span>, hideBelow: 'md' },
-    { key: 'type', header: 'Ticket', sortValue: (t) => catalog.ticketTypeName(t.seminarId, t.ticketTypeId), render: (t) => catalog.ticketTypeName(t.seminarId, t.ticketTypeId), hideBelow: 'sm' },
+    { key: 'type', header: 'Ticket', sortValue: (t) => catalog.ticketTypeName(t.seminarId, t.ticketTypeId), render: (t) => (t.source === 'ADMIN_COMP' ? 'Comp' : catalog.ticketTypeName(t.seminarId, t.ticketTypeId)), hideBelow: 'sm' },
     { key: 'code', header: 'Code', sortValue: (t) => t.code, render: (t) => <span className="font-mono text-xs">{t.code}</span>, hideBelow: 'lg' },
     { key: 'status', header: 'Status', sortValue: (t) => t.status, render: (t) => <StatusBadge status={t.status} /> },
     { key: 'at', header: 'Checked in', sortValue: (t) => t.checkedInAt ?? '', render: (t) => (t.checkedInAt ? formatTime(t.checkedInAt) : '—'), hideBelow: 'lg' },
@@ -352,6 +354,7 @@ export const CheckInPage: React.FC = () => {
             holderName: t.holderName,
             status: mapApiTicketStatus(t.status),
             checkedInAt: t.checkedInAt ?? undefined,
+            source: t.source,
           })),
         );
       })
@@ -402,6 +405,7 @@ export const CheckInPage: React.FC = () => {
               holderName: t.holderName,
               status: mapApiTicketStatus(t.status),
               checkedInAt: t.checkedInAt ?? undefined,
+              source: t.source,
             })),
           );
         } catch (err) {
@@ -430,27 +434,56 @@ export const CheckInPage: React.FC = () => {
     if (t) submit(`EDUPASS-DEMO:${t.code}`);
   };
 
+  const published = seminars.filter((s) => s.status !== 'draft');
+  const activeSeminar = published.find((s) => s.id === seminarId) ?? published[0];
+
   if (!seminars.length) {
     return (
       <>
-        <PageHeader title="QR ticket check-in" />
-        <EmptyState icon={<ScanLine className="size-5" aria-hidden="true" />} title="No seminars to check in" description="Create and publish a seminar first." action={<Button to="/organiser/seminars/new" size="sm">Create seminar</Button>} />
+        <PageHeader title="QR ticket check-in" description="Admit students at the door with a camera or typed ticket code." />
+        <EmptyState
+          icon={<ScanLine className="size-5" aria-hidden="true" />}
+          title="No seminars to check in"
+          description="Create and publish a seminar, then return here when guests arrive."
+          action={<Button to="/organiser/seminars/new" size="sm">Create seminar</Button>}
+        />
+      </>
+    );
+  }
+
+  if (!published.length) {
+    return (
+      <>
+        <PageHeader title="QR ticket check-in" description="Admit students at the door with a camera or typed ticket code." />
+        <EmptyState
+          icon={<ScanLine className="size-5" aria-hidden="true" />}
+          title="Publish a seminar first"
+          description="Draft seminars cannot be checked in. Publish one, sell tickets, then open this page at the venue."
+          action={<Button to="/organiser/seminars" size="sm">Manage seminars</Button>}
+        />
       </>
     );
   }
 
   return (
     <>
-      <PageHeader title="QR ticket check-in" description="Scan or type a ticket code. Each ticket can only be checked in once." />
+      <PageHeader
+        title="QR ticket check-in"
+        description={
+          activeSeminar
+            ? `Scanning for ${activeSeminar.title} · ${formatShortDate(activeSeminar.startsAt)}. Each ticket can be admitted once.`
+            : 'Scan or type a ticket code. Each ticket can only be checked in once.'
+        }
+      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
           <Card className="p-5">
-            <Select label="Seminar" value={seminarId} onValueChange={(v) => { setSeminarId(v); setHistory([]); }} options={seminars.filter((s) => s.status !== 'draft').map((s) => ({ value: s.id, label: `${s.title} — ${formatShortDate(s.startsAt)}` }))} />
+            <Select label="Seminar" value={seminarId} onValueChange={(v) => { setSeminarId(v); setHistory([]); }} options={published.map((s) => ({ value: s.id, label: `${s.title} — ${formatShortDate(s.startsAt)}` }))} />
             <div className="mt-4 flex items-center justify-between text-sm">
               <span className="font-semibold text-fg">{checked} / {mine.length} checked in</span>
               <span className="text-muted">{mine.length - checked} still to arrive</span>
             </div>
-            <ProgressBar value={checked} max={mine.length} label="Checked in" className="mt-2" />
+            <ProgressBar value={checked} max={Math.max(mine.length, 1)} label="Checked in" className="mt-2" />
           </Card>
 
           <Card className="p-5">

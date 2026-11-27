@@ -17,6 +17,9 @@ describe('SeminarsService.publish', () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    organisation: {
+      findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE' }),
+    },
   };
   const service = new SeminarsService(prisma as never);
 

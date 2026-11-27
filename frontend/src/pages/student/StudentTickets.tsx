@@ -145,10 +145,11 @@ export const TicketDetailPage: React.FC = () => {
         <div className="space-y-4">
           <Card className="p-5">
             <h2 className="text-base font-semibold text-fg">Ticket actions</h2>
-            <div className="mt-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               <Button variant="secondary" onClick={download} disabled={t.status === 'cancelled'}><Download className="size-4" aria-hidden="true" />Download</Button>
               <Button variant="secondary" onClick={() => window.print()} disabled={t.status === 'cancelled'}><Printer className="size-4" aria-hidden="true" />Print</Button>
-              <Button variant="secondary" onClick={addToCalendar}><CalendarPlus className="size-4" aria-hidden="true" />Add to calendar</Button>
+              <Button variant="secondary" onClick={addToCalendar}><CalendarPlus className="size-4" aria-hidden="true" />Download .ics</Button>
+              <Button to="/student/calendar" variant="secondary">Open EduPass calendar</Button>
             </div>
             {t.seminar.streamJoinUrl && t.seminar.mode !== 'physical' && t.status !== 'cancelled' ? (
               <div className="mt-4">

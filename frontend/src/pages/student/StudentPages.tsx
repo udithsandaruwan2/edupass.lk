@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import {
-  CalendarCheck, CalendarClock, CircleDollarSign, ClipboardList, Download, Eye, Heart, History, RotateCcw, Star, Ticket,
+  CalendarCheck, CalendarClock, CalendarDays, ClipboardList, Download, Eye, FileText, Heart, History, RotateCcw, Star, Ticket, Wallet,
 } from 'lucide-react';
 import { SeminarCover } from '../../components/SeminarCover';
 import { SeminarGrid } from '../../components/SeminarCard';
@@ -12,7 +12,6 @@ import { DataTable, type Column } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Dialog';
 import { Select, Textarea } from '../../components/ui/Field';
 import { Card, CardHeader, EmptyState, Notice } from '../../components/ui/Primitives';
-import { StatCard, StatGrid } from '../../components/ui/StatCard';
 import { Tabs } from '../../components/ui/Tabs';
 import { useData } from '../../contexts/DataContext';
 import { useFavorites } from '../../contexts/FavoritesContext';
@@ -29,6 +28,28 @@ import { useStudent, type TicketView } from './useStudent';
 
 const REFUND_WINDOW_HOURS = 72;
 
+const StudentActionCard: React.FC<{
+  to: string;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
+  title: string;
+  value: string;
+  hint: string;
+}> = ({ to, icon: Icon, title, value, hint }) => (
+  <Link
+    to={to}
+    className="flex min-w-0 items-start gap-3 rounded-lg border border-line bg-surface p-4 transition-colors hover:border-brand/40"
+  >
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-brand/10 text-brand">
+      <Icon className="size-5" aria-hidden="true" />
+    </span>
+    <span className="min-w-0">
+      <span className="block text-sm font-semibold text-muted">{title}</span>
+      <span className="mt-0.5 block text-lg font-bold tabular-nums text-fg">{value}</span>
+      <span className="mt-0.5 block text-xs text-muted">{hint}</span>
+    </span>
+  </Link>
+);
+
 export const StudentOverview: React.FC = () => {
   useDocumentTitle('Student dashboard');
   const { profile, orders, tickets, catalog } = useStudent();
@@ -36,60 +57,189 @@ export const StudentOverview: React.FC = () => {
   const upcoming = tickets.filter((t) => t.upcoming && t.status === 'valid');
   const next = upcoming[0];
   const paid = orders.filter((o) => o.status === 'paid');
-  const spent = paid.reduce((n, o) => n + o.total, 0);
   const months = monthlySeries(orders, 6);
-  const recommended = catalog.listed.filter((s) => !tickets.some((t) => t.seminarId === s.id) && (profile?.stream === 'Commerce' ? ['Economics', 'Business Studies', 'Accounting'].includes(s.subject) : true)).slice(0, 3);
+  const hasSpend = paid.length > 0;
+  const firstName = profile?.name.split(' ')[0] ?? 'there';
+  const stream = profile?.stream;
+  const recommended = catalog.listed
+    .filter(
+      (s) =>
+        !tickets.some((t) => t.seminarId === s.id) &&
+        (stream === 'Commerce' ? ['Economics', 'Business Studies', 'Accounting'].includes(s.subject) : true),
+    )
+    .slice(0, 3);
+  const suggested = recommended[0];
 
   return (
     <>
-      <PageHeader title={`Hi, ${profile?.name.split(' ')[0] ?? 'there'}`} description="Here's what's coming up for your exam prep." actions={<Button to="/seminars">Find seminars</Button>} />
-      <StatGrid>
-        <StatCard label="Upcoming tickets" value={String(upcoming.length)} icon={Ticket} hint={next ? `Next in ${daysUntil(next.seminar.startsAt)} days` : 'No upcoming seminars'} to="/student/tickets" />
-        <StatCard label="Bookings" value={String(orders.length)} icon={ClipboardList} hint={`${paid.length} paid`} to="/student/bookings" />
-        <StatCard label="Saved seminars" value={String(ids.length)} icon={Heart} hint="Your shortlist" to="/student/saved" />
-        <StatCard label="Total spent" value={formatLKR(spent)} icon={CircleDollarSign} hint="Paid bookings" to="/student/history" />
-      </StatGrid>
+      <PageHeader
+        title={`Hi, ${firstName}`}
+        description={
+          next
+            ? `Your next seminar is in ${daysUntil(next.seminar.startsAt)} days. Keep your QR ticket ready.`
+            : 'Find A/L seminars, keep tickets and class work in one place.'
+        }
+        actions={<Button to="/seminars">Browse seminars</Button>}
+      />
+
+      <Card className="overflow-hidden">
+        <div className="border-b border-line px-5 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Next up</p>
+        </div>
+        {next ? (
+          <div className="flex flex-col gap-5 p-5 sm:flex-row">
+            <SeminarCover seminar={next.seminar} className="aspect-video w-full shrink-0 rounded-md sm:w-64" />
+            <div className="flex min-w-0 flex-1 flex-col justify-center">
+              <p className="text-sm font-semibold text-brand">In {daysUntil(next.seminar.startsAt)} days</p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-fg">{next.seminar.title}</h2>
+              <p className="mt-1 text-sm text-muted">
+                {formatLongDate(next.seminar.startsAt)} · {formatTime(next.seminar.startsAt)}
+              </p>
+              <p className="text-sm text-muted">{next.seminar.venue}</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button to={`/student/tickets/${next.id}`} size="sm">
+                  <Ticket className="size-4" aria-hidden="true" /> Show QR ticket
+                </Button>
+                <Button to="/student/calendar" variant="secondary" size="sm">
+                  <CalendarDays className="size-4" aria-hidden="true" /> Calendar
+                </Button>
+                <Button to={`/seminars/${next.seminar.slug}`} variant="ghost" size="sm">
+                  Seminar details
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : suggested ? (
+          <div className="flex flex-col gap-5 p-5 sm:flex-row">
+            <SeminarCover seminar={suggested} className="aspect-video w-full shrink-0 rounded-md sm:w-64" />
+            <div className="flex min-w-0 flex-1 flex-col justify-center">
+              <p className="text-sm font-semibold text-brand">Suggested for you</p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-fg">{suggested.title}</h2>
+              <p className="mt-1 text-sm text-muted">
+                {formatLongDate(suggested.startsAt)} · {suggested.venue}
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                You have no upcoming tickets yet. Book a seminar for your {stream ?? 'exam'} stream.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button to={`/seminars/${suggested.slug}`} size="sm">View seminar</Button>
+                <Button to="/seminars" variant="secondary" size="sm">Browse all</Button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="p-5">
+            <EmptyState
+              icon={<CalendarClock className="size-5" aria-hidden="true" />}
+              title="No seminars booked yet"
+              description="Browse A/L revision seminars, book a seat, and your ticket will appear here."
+              action={<Button to="/seminars" size="sm">Browse seminars</Button>}
+              className="border-none py-8"
+            />
+          </div>
+        )}
+      </Card>
+
+      <div className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
+        <StudentActionCard
+          to="/student/tickets"
+          icon={Ticket}
+          title="My tickets"
+          value={String(upcoming.length)}
+          hint={upcoming.length ? 'Upcoming & valid' : 'No upcoming tickets'}
+        />
+        <StudentActionCard
+          to="/student/learning"
+          icon={FileText}
+          title="Learning"
+          value="Classes"
+          hint="Modules, materials, sessions"
+        />
+        <StudentActionCard
+          to="/student/payments"
+          icon={Wallet}
+          title="Payments"
+          value="Fees & receipts"
+          hint="Tuition and desk receipts"
+        />
+        <StudentActionCard
+          to="/student/saved"
+          icon={Heart}
+          title="Saved"
+          value={String(ids.length)}
+          hint={ids.length ? 'Bookmarked seminars' : 'Save seminars while browsing'}
+        />
+      </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader title="Next seminar" />
-          {next ? (
-            <div className="flex flex-col gap-5 p-5 sm:flex-row">
-              <SeminarCover seminar={next.seminar} className="aspect-video w-full shrink-0 rounded-md sm:w-56" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-brand">In {daysUntil(next.seminar.startsAt)} days</p>
-                <h2 className="mt-1 text-lg font-bold text-fg">{next.seminar.title}</h2>
-                <p className="mt-1 text-sm text-muted">{formatLongDate(next.seminar.startsAt)} · {formatTime(next.seminar.startsAt)}</p>
-                <p className="text-sm text-muted">{next.seminar.venue}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button to={`/student/tickets/${next.id}`} size="sm"><Ticket className="size-4" aria-hidden="true" />Show QR ticket</Button>
-                  <Button to={`/seminars/${next.seminar.slug}`} variant="secondary" size="sm">Seminar details</Button>
-                </div>
-              </div>
+          <CardHeader title="Recent bookings" actions={<Button to="/student/history" variant="ghost" size="sm">History</Button>} />
+          {orders.length === 0 ? (
+            <div className="p-5">
+              <EmptyState
+                icon={<ClipboardList className="size-5" aria-hidden="true" />}
+                title="No bookings yet"
+                description="When you pay for a seminar, the order shows up here with a receipt."
+                action={<Button to="/seminars" size="sm">Find a seminar</Button>}
+                className="border-none py-6"
+              />
             </div>
           ) : (
-            <div className="p-5">
-              <EmptyState icon={<CalendarClock className="size-5" aria-hidden="true" />} title="Nothing booked yet" description="Book a seminar and your ticket will show here." action={<Button to="/seminars" size="sm">Explore seminars</Button>} className="border-none" />
-            </div>
+            <OrdersTable orders={orders.slice(0, 5)} compact />
           )}
         </Card>
-        <ChartCard
-          title="Spending by month"
-          description="Ticket subtotals, last 6 months"
-          table={{ headers: ['Month', 'Spent (LKR)', 'Tickets'], rows: months.map((m) => [m.label, formatLKR(m.revenue), m.tickets]) }}
-        >
-          <BarChart data={months.map((m) => ({ label: m.label, values: [m.revenue] }))} seriesNames={['Spent']} ariaLabel="Column chart of your ticket spending over the last 6 months" format={formatCompact} />
-        </ChartCard>
-      </div>
 
-      <Card className="mt-6">
-        <CardHeader title="Recent bookings" actions={<Button to="/student/bookings" variant="ghost" size="sm">View all</Button>} />
-        <OrdersTable orders={orders.slice(0, 5)} compact />
-      </Card>
+        {hasSpend ? (
+          <ChartCard
+            title="Spending by month"
+            description="Paid ticket totals, last 6 months"
+            table={{ headers: ['Month', 'Spent (LKR)', 'Tickets'], rows: months.map((m) => [m.label, formatLKR(m.revenue), m.tickets]) }}
+          >
+            <BarChart
+              data={months.map((m) => ({ label: m.label, values: [m.revenue] }))}
+              seriesNames={['Spent']}
+              ariaLabel="Column chart of your ticket spending over the last 6 months"
+              format={formatCompact}
+            />
+          </ChartCard>
+        ) : (
+          <Card>
+            <CardHeader title="Get started" />
+            <ul className="divide-y divide-line text-sm">
+              <li className="flex items-center justify-between gap-3 px-5 py-3">
+                <span>
+                  <span className="block font-semibold text-fg">Browse seminars</span>
+                  <span className="text-muted">Filter by subject, city, and date</span>
+                </span>
+                <Button to="/seminars" size="sm" variant="secondary">Open</Button>
+              </li>
+              <li className="flex items-center justify-between gap-3 px-5 py-3">
+                <span>
+                  <span className="block font-semibold text-fg">Open calendar</span>
+                  <span className="text-muted">See tickets and personal events</span>
+                </span>
+                <Button to="/student/calendar" size="sm" variant="secondary">Open</Button>
+              </li>
+              <li className="flex items-center justify-between gap-3 px-5 py-3">
+                <span>
+                  <span className="block font-semibold text-fg">Complete your profile</span>
+                  <span className="text-muted">School and stream help recommendations</span>
+                </span>
+                <Button to="/student/profile" size="sm" variant="secondary">Profile</Button>
+              </li>
+            </ul>
+          </Card>
+        )}
+      </div>
 
       {recommended.length > 0 && (
         <section className="mt-8" aria-labelledby="rec">
-          <h2 id="rec" className="mb-4 text-lg font-bold text-fg">Recommended for your {profile?.stream ?? ''} stream</h2>
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <h2 id="rec" className="text-lg font-bold text-fg">
+              Recommended{stream ? ` for ${stream}` : ''}
+            </h2>
+            <Button to="/seminars" variant="ghost" size="sm">See all</Button>
+          </div>
           <SeminarGrid seminars={recommended} />
         </section>
       )}

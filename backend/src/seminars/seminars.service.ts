@@ -8,6 +8,7 @@ import {
   CheckInMode,
   EntitlementCode,
   EntitlementStatus,
+  OrgStatus,
   Prisma,
   SeminarStatus,
 } from '@prisma/client';
@@ -50,7 +51,10 @@ export class SeminarsService {
       include: ticketInclude,
       orderBy: { startsAt: 'asc' },
     });
-    return rows.map(toSeminarResponse);
+    // Seed/demo hygiene (FR-L03): hide e2e leftover titles from public feeds.
+    return rows
+      .filter((r) => !/\b(XX|e2e|test2)\b/i.test(r.title))
+      .map(toSeminarResponse);
   }
 
   async getBySlug(slug: string) {
@@ -203,6 +207,16 @@ export class SeminarsService {
     dto: PublishSeminarDto = {},
   ) {
     const existing = await this.requireOwned(id, organisationId);
+    const org = await this.prisma.organisation.findUnique({
+      where: { id: organisationId },
+      select: { status: true },
+    });
+    if (org?.status === OrgStatus.PENDING) {
+      throw new ForbiddenException('Organisation is awaiting admin approval');
+    }
+    if (org?.status === OrgStatus.SUSPENDED) {
+      throw new ForbiddenException('Organisation is suspended');
+    }
     if (existing.status === SeminarStatus.CANCELLED) {
       throw new BadRequestException('Cancelled seminars cannot be published');
     }

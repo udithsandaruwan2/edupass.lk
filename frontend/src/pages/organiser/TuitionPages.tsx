@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { ReceiptText } from 'lucide-react';
-import { listEnrollments, type ApiEnrollment } from '../../api/institute';
+import {
+  getInstituteSettings,
+  listEnrollments,
+  updateInstituteSettings,
+  type ApiEnrollment,
+  type ApiInstituteSettings,
+} from '../../api/institute';
 import {
   createTuitionFeePlan,
   createTuitionInvoice,
@@ -36,12 +42,14 @@ export const TuitionFeesPage: React.FC = () => {
   const [planAmount, setPlanAmount] = useState('5000');
   const [enrollmentId, setEnrollmentId] = useState('');
   const [feePlanId, setFeePlanId] = useState('');
+  const [settings, setSettings] = useState<ApiInstituteSettings | null>(null);
 
   const refresh = () => {
     if (usingMocks || !user?.accessToken || !orgId) return;
     void listTuitionFeePlans(user.accessToken, orgId).then(setPlans).catch(() => setPlans([]));
     void listTuitionInvoices(user.accessToken, orgId).then(setInvoices).catch(() => setInvoices([]));
     void listEnrollments(user.accessToken, orgId).then(setEnrollments).catch(() => setEnrollments([]));
+    void getInstituteSettings(user.accessToken, orgId).then(setSettings).catch(() => setSettings(null));
   };
 
   useEffect(() => {
@@ -139,6 +147,46 @@ export const TuitionFeesPage: React.FC = () => {
       <Notice tone="info" className="mb-4">
         Labels say class fees / tuition only — not platform subscription fees.
       </Notice>
+
+      {settings && (
+        <Card className="mb-4 px-5 py-4">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={settings.blockLmsWhenTuitionOverdue}
+              onChange={(e) => {
+                if (!user?.accessToken || !orgId) return;
+                const next = e.target.checked;
+                void updateInstituteSettings(user.accessToken, {
+                  organisationId: orgId,
+                  blockLmsWhenTuitionOverdue: next,
+                })
+                  .then((s) => {
+                    setSettings(s);
+                    toast(
+                      next
+                        ? 'Learning locked for students with open class fees'
+                        : 'Learning unlocked regardless of class fees',
+                      { tone: 'success' },
+                    );
+                  })
+                  .catch((err) =>
+                    toast(err instanceof ApiError ? err.message : 'Could not save setting', {
+                      tone: 'error',
+                    }),
+                  );
+              }}
+            />
+            <span>
+              <span className="block font-medium text-fg">Block Learning when class fees are overdue</span>
+              <span className="mt-0.5 block text-sm text-muted">
+                Off by default. When on, students with an open tuition balance cannot open courses for this institute.
+              </span>
+            </span>
+          </label>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

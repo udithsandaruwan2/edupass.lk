@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, Megaphone, Pencil, Plus, Save, Send, Trash2 } from 'lucide-react';
-import { getAdminSettings, updateAdminSettings } from '../../api/billing';
+import { getAdminSettings, updateAdminSettings, type ApiAdminSettings } from '../../api/billing';
 import { ApiError } from '../../api/client';
+import { ProfileSection, ProfileShell } from '../../components/ProfileShell';
 import { SeminarCover } from '../../components/SeminarCover';
 import { Button, IconButton } from '../../components/ui/Button';
 import { ConfirmDialog, Modal } from '../../components/ui/Dialog';
 import { Input, Select, Switch, Textarea } from '../../components/ui/Field';
-import { Avatar, Badge, Card, CardHeader, EmptyState, Notice } from '../../components/ui/Primitives';
+import { Badge, Card, CardHeader, EmptyState, Notice } from '../../components/ui/Primitives';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -24,6 +25,8 @@ import {
   createAdminFaq,
   deleteAdminBanner,
   deleteAdminFaq,
+  updateAdminBanner,
+  updateAdminFaq,
 } from '../../api/admin';
 
 const FAQ_GROUPS: FaqItem['group'][] = ['Booking', 'Tickets', 'Payments', 'Organisers', 'Account'];
@@ -34,6 +37,7 @@ export const ContentManagementPage: React.FC = () => {
   const toast = useToast();
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
+  const [editingFaq, setEditingFaq] = useState<{ id: string; question: string; answer: string } | null>(null);
   if (!apiFaqs.usingMocks) {
     const add = () => {
       if (!apiFaqs.enabled || question.trim().length < 2 || answer.trim().length < 2) return;
@@ -45,6 +49,19 @@ export const ContentManagementPage: React.FC = () => {
           toast('FAQ saved');
         })
         .catch((err) => toast(err instanceof ApiError ? err.message : 'Save failed', { tone: 'error' }));
+    };
+    const saveEdit = () => {
+      if (!apiFaqs.enabled || !editingFaq) return;
+      void updateAdminFaq(apiFaqs.token, editingFaq.id, {
+        question: editingFaq.question,
+        answer: editingFaq.answer,
+      })
+        .then(() => {
+          apiFaqs.reload();
+          setEditingFaq(null);
+          toast('FAQ updated');
+        })
+        .catch((err) => toast(err instanceof ApiError ? err.message : 'Update failed', { tone: 'error' }));
     };
     return (
       <>
@@ -58,23 +75,60 @@ export const ContentManagementPage: React.FC = () => {
           <ul className="divide-y divide-line">
             {apiFaqs.rows.map((f) => (
               <li key={f.id} className="flex items-start justify-between gap-3 px-5 py-4">
-                <p className="font-semibold text-fg">{f.question}</p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    void deleteAdminFaq(apiFaqs.token, f.id).then(() => {
-                      apiFaqs.reload();
-                      toast('Deleted', { tone: 'info' });
-                    });
-                  }}
-                >
-                  Delete
-                </Button>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-fg">{f.question}</p>
+                  {f.answer && <p className="mt-1 line-clamp-2 text-sm text-muted">{f.answer}</p>}
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setEditingFaq({
+                        id: f.id,
+                        question: f.question,
+                        answer: f.answer ?? '',
+                      })
+                    }
+                    aria-label={`Edit ${f.question}`}
+                  >
+                    <Pencil className="size-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      void deleteAdminFaq(apiFaqs.token, f.id).then(() => {
+                        apiFaqs.reload();
+                        toast('Deleted', { tone: 'info' });
+                      });
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
         </Card>
+        <Modal
+          open={Boolean(editingFaq)}
+          onClose={() => setEditingFaq(null)}
+          title="Edit FAQ"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setEditingFaq(null)}>Cancel</Button>
+              <Button onClick={saveEdit}>Save</Button>
+            </>
+          }
+        >
+          {editingFaq && (
+            <div className="grid gap-4">
+              <Input label="Question" value={editingFaq.question} onValueChange={(q) => setEditingFaq({ ...editingFaq, question: q })} />
+              <Textarea label="Answer" rows={5} value={editingFaq.answer} onValueChange={(a) => setEditingFaq({ ...editingFaq, answer: a })} />
+            </div>
+          )}
+        </Modal>
       </>
     );
   }
@@ -154,6 +208,7 @@ export const BannerManagementPage: React.FC = () => {
   const apiBanners = useAdminBanners();
   const toast = useToast();
   const [title, setTitle] = useState('');
+  const [editingBanner, setEditingBanner] = useState<{ id: string; title: string; body: string; active: boolean } | null>(null);
   if (!apiBanners.usingMocks) {
     const add = () => {
       if (!apiBanners.enabled || title.trim().length < 2) return;
@@ -165,6 +220,20 @@ export const BannerManagementPage: React.FC = () => {
         })
         .catch((err) => toast(err instanceof ApiError ? err.message : 'Save failed', { tone: 'error' }));
     };
+    const saveEdit = () => {
+      if (!apiBanners.enabled || !editingBanner) return;
+      void updateAdminBanner(apiBanners.token, editingBanner.id, {
+        title: editingBanner.title,
+        body: editingBanner.body || undefined,
+        active: editingBanner.active,
+      })
+        .then(() => {
+          apiBanners.reload();
+          setEditingBanner(null);
+          toast('Banner updated');
+        })
+        .catch((err) => toast(err instanceof ApiError ? err.message : 'Update failed', { tone: 'error' }));
+    };
     return (
       <>
         <PageHeader title="Homepage banners" description="CMS banners from Nest admin API." />
@@ -175,24 +244,63 @@ export const BannerManagementPage: React.FC = () => {
         <Card>
           <ul className="divide-y divide-line">
             {apiBanners.rows.map((b) => (
-              <li key={b.id} className="flex items-center justify-between px-5 py-3 text-sm">
-                <span className="font-semibold text-fg">{b.title}</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    void deleteAdminBanner(apiBanners.token, b.id).then(() => {
-                      apiBanners.reload();
-                      toast('Removed', { tone: 'info' });
-                    });
-                  }}
-                >
-                  Delete
-                </Button>
+              <li key={b.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                <div className="min-w-0">
+                  <span className="font-semibold text-fg">{b.title}</span>
+                  {!b.active && <span className="ml-2 text-xs text-muted">Hidden</span>}
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setEditingBanner({
+                        id: b.id,
+                        title: b.title,
+                        body: b.body ?? '',
+                        active: b.active,
+                      })
+                    }
+                    aria-label={`Edit ${b.title}`}
+                  >
+                    <Pencil className="size-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      void deleteAdminBanner(apiBanners.token, b.id).then(() => {
+                        apiBanners.reload();
+                        toast('Removed', { tone: 'info' });
+                      });
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
         </Card>
+        <Modal
+          open={Boolean(editingBanner)}
+          onClose={() => setEditingBanner(null)}
+          title="Edit banner"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setEditingBanner(null)}>Cancel</Button>
+              <Button onClick={saveEdit}>Save</Button>
+            </>
+          }
+        >
+          {editingBanner && (
+            <div className="grid gap-4">
+              <Input label="Title" value={editingBanner.title} onValueChange={(t) => setEditingBanner({ ...editingBanner, title: t })} />
+              <Textarea label="Body" rows={3} value={editingBanner.body} onValueChange={(body) => setEditingBanner({ ...editingBanner, body })} />
+              <Switch label="Active" checked={editingBanner.active} onChange={(active) => setEditingBanner({ ...editingBanner, active })} />
+            </div>
+          )}
+        </Modal>
       </>
     );
   }
@@ -328,13 +436,21 @@ export const NotificationsManagementPage: React.FC = () => {
   );
 };
 
-export const PlatformSettingsPage: React.FC = () => {
-  useDocumentTitle('Platform settings');
+export const PlatformSettingsPage: React.FC<{ embed?: boolean }> = ({ embed = false }) => {
+  useDocumentTitle(embed ? 'Settings' : 'Platform settings');
   const { user, usingMocks } = useAuth();
   const { data, update, resetDemo } = useData();
   const toast = useToast();
   const [v, setV] = useState<PlatformSettings>(data.settings);
   const [ticketCommissionPercent, setTicketCommissionPercent] = useState(5);
+  // Server-backed policy: only used (and saved) when running against the API.
+  const [remote, setRemote] = useState<Omit<ApiAdminSettings, 'ticketCommissionPercent' | 'payhereEnabled' | 'updatedAt'>>({
+    platformName: '',
+    supportEmail: '',
+    maxTicketsPerOrder: 10,
+    requireOrganiserApproval: false,
+    maintenanceMode: false,
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -342,7 +458,15 @@ export const PlatformSettingsPage: React.FC = () => {
     if (usingMocks || !user?.accessToken) return;
     let cancelled = false;
     void getAdminSettings(user.accessToken).then((s) => {
-      if (!cancelled) setTicketCommissionPercent(s.ticketCommissionPercent);
+      if (cancelled) return;
+      setTicketCommissionPercent(s.ticketCommissionPercent);
+      setRemote({
+        platformName: s.platformName,
+        supportEmail: s.supportEmail,
+        maxTicketsPerOrder: s.maxTicketsPerOrder,
+        requireOrganiserApproval: s.requireOrganiserApproval,
+        maintenanceMode: s.maintenanceMode,
+      });
     });
     return () => {
       cancelled = true;
@@ -352,21 +476,22 @@ export const PlatformSettingsPage: React.FC = () => {
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!v.platformName.trim()) errs.platformName = 'Required';
-    const em = email(v.supportEmail);
+    const g = usingMocks ? v : { ...v, ...remote };
+    if (!g.platformName.trim()) errs.platformName = 'Required';
+    const em = email(g.supportEmail);
     if (em) errs.supportEmail = em;
-    if (!(v.bookingFeePercent >= 0 && v.bookingFeePercent <= 20)) errs.bookingFeePercent = 'Between 0 and 20';
-    if (!(Number.isInteger(v.maxTicketsPerOrder) && v.maxTicketsPerOrder >= 1 && v.maxTicketsPerOrder <= 20)) errs.maxTicketsPerOrder = 'Whole number 1–20';
+    if (usingMocks && !(v.bookingFeePercent >= 0 && v.bookingFeePercent <= 20)) errs.bookingFeePercent = 'Between 0 and 20';
+    if (!(Number.isInteger(g.maxTicketsPerOrder) && g.maxTicketsPerOrder >= 1 && g.maxTicketsPerOrder <= (usingMocks ? 20 : 50))) errs.maxTicketsPerOrder = `Whole number 1–${usingMocks ? 20 : 50}`;
     if (!(ticketCommissionPercent >= 0 && ticketCommissionPercent <= 100)) errs.ticketCommissionPercent = 'Between 0 and 100';
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    update('settings', v);
+    if (usingMocks) update('settings', v);
     void (async () => {
       if (!usingMocks && user?.accessToken) {
         try {
-          await updateAdminSettings(user.accessToken, { ticketCommissionPercent });
+          await updateAdminSettings(user.accessToken, { ticketCommissionPercent, ...remote });
           toast('Platform settings saved', {
-            description: 'Ticket commission % applies to the next checkout snapshot.',
+            description: 'Commission, limits and policies apply to the next checkout and registration.',
           });
           return;
         } catch (err) {
@@ -379,20 +504,25 @@ export const PlatformSettingsPage: React.FC = () => {
   };
   return (
     <>
-      <PageHeader title="Platform settings" />
+      {!embed && <PageHeader title="Platform settings" />}
+      {embed && (
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Platform configuration</h2>
+      )}
       <form onSubmit={save} noValidate className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader title="General" />
           <div className="grid gap-4 p-5">
-            <Input label="Platform name" value={v.platformName} onValueChange={(x) => setV({ ...v, platformName: x })} error={errors.platformName} />
-            <Input label="Support email" type="email" value={v.supportEmail} onValueChange={(x) => setV({ ...v, supportEmail: x })} error={errors.supportEmail} />
+            <Input label="Platform name" value={usingMocks ? v.platformName : remote.platformName} onValueChange={(x) => (usingMocks ? setV({ ...v, platformName: x }) : setRemote({ ...remote, platformName: x }))} error={errors.platformName} />
+            <Input label="Support email" type="email" value={usingMocks ? v.supportEmail : remote.supportEmail} onValueChange={(x) => (usingMocks ? setV({ ...v, supportEmail: x }) : setRemote({ ...remote, supportEmail: x }))} error={errors.supportEmail} />
           </div>
         </Card>
         <Card>
           <CardHeader title="Bookings" />
           <div className="grid gap-4 p-5 sm:grid-cols-2">
-            <Input label="Booking fee (%)" type="number" min={0} max={20} step={0.5} value={String(v.bookingFeePercent)} onValueChange={(x) => setV({ ...v, bookingFeePercent: Number(x) })} error={errors.bookingFeePercent} />
-            <Input label="Max tickets per order" type="number" min={1} max={20} value={String(v.maxTicketsPerOrder)} onValueChange={(x) => setV({ ...v, maxTicketsPerOrder: Number(x) })} error={errors.maxTicketsPerOrder} />
+            {usingMocks && (
+              <Input label="Booking fee (%)" type="number" min={0} max={20} step={0.5} value={String(v.bookingFeePercent)} onValueChange={(x) => setV({ ...v, bookingFeePercent: Number(x) })} error={errors.bookingFeePercent} />
+            )}
+            <Input label="Max tickets per order" type="number" min={1} max={usingMocks ? 20 : 50} value={String(usingMocks ? v.maxTicketsPerOrder : remote.maxTicketsPerOrder)} onValueChange={(x) => (usingMocks ? setV({ ...v, maxTicketsPerOrder: Number(x) }) : setRemote({ ...remote, maxTicketsPerOrder: Number(x) }))} error={errors.maxTicketsPerOrder} />
             <Input
               label="Ticket commission (%)"
               type="number"
@@ -410,8 +540,8 @@ export const PlatformSettingsPage: React.FC = () => {
         <Card>
           <CardHeader title="Policies" />
           <div className="divide-y divide-line px-5">
-            <Switch label="Require approval for new organisers" description="New organisers can only publish after review" checked={v.requireOrganiserApproval} onChange={(x) => setV({ ...v, requireOrganiserApproval: x })} />
-            <Switch label="Maintenance mode" description="In a live build this would pause new bookings" checked={v.maintenanceMode} onChange={(x) => setV({ ...v, maintenanceMode: x })} />
+            <Switch label="Require approval for new organisers" description="New organisers start as pending and can only publish after you approve them" checked={usingMocks ? v.requireOrganiserApproval : remote.requireOrganiserApproval} onChange={(x) => (usingMocks ? setV({ ...v, requireOrganiserApproval: x }) : setRemote({ ...remote, requireOrganiserApproval: x }))} />
+            <Switch label="Maintenance mode" description="Pauses new bookings platform-wide; browsing stays available" checked={usingMocks ? v.maintenanceMode : remote.maintenanceMode} onChange={(x) => (usingMocks ? setV({ ...v, maintenanceMode: x }) : setRemote({ ...remote, maintenanceMode: x }))} />
           </div>
         </Card>
         {usingMocks && (
@@ -448,24 +578,35 @@ export const AdminProfilePage: React.FC = () => {
     toast('Profile saved');
   };
   return (
-    <>
-      <PageHeader title="Admin profile" />
-      <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <Card className="h-fit p-6 text-center">
-          <Avatar name={v.name || 'Admin'} size="xl" className="mx-auto" />
-          <p className="mt-3 font-semibold text-fg">{user.name}</p>
-          <Badge className="mt-2">Super admin (demo)</Badge>
-        </Card>
-        <Card>
-          <CardHeader title="Details" />
-          <form onSubmit={save} noValidate className="grid gap-4 p-5 sm:grid-cols-2">
-            <Input label="Name" value={v.name} onValueChange={(x) => setV({ ...v, name: x })} error={errors.name} />
-            <Input label="Email" type="email" value={v.email} onValueChange={(x) => setV({ ...v, email: x })} error={errors.email} />
-            <Notice className="sm:col-span-2">Admin permissions are simulated. In a live build, roles would be enforced by the server.</Notice>
-            <div className="flex justify-end sm:col-span-2"><Button type="submit"><Save className="size-4" aria-hidden="true" />Save</Button></div>
-          </form>
-        </Card>
-      </div>
-    </>
+    <ProfileShell
+      name={v.name || user.name}
+      subtitle={user.email}
+      avatarName={v.name || user.name}
+      badge={<Badge>Super admin</Badge>}
+      meta={[
+        { label: 'Role', value: 'Admin' },
+        { label: 'Email', value: v.email || user.email },
+        { label: 'Status', value: 'Active' },
+        { label: 'Access', value: 'Full console' },
+      ]}
+      actions={
+        <>
+          <Button to="/admin" variant="secondary" size="sm">Dashboard</Button>
+          <Button to="/admin/organisers" variant="secondary" size="sm">Organisers</Button>
+          <Button to="/admin/settings" variant="ghost" size="sm">Settings</Button>
+        </>
+      }
+    >
+      <ProfileSection title="Account details" description="How you appear across the admin console.">
+        <form onSubmit={save} noValidate className="grid gap-4 sm:grid-cols-2">
+          <Input label="Name" value={v.name} onValueChange={(x) => setV({ ...v, name: x })} error={errors.name} />
+          <Input label="Email" type="email" value={v.email} onValueChange={(x) => setV({ ...v, email: x })} error={errors.email} />
+          <Notice className="sm:col-span-2">Admin permissions are simulated. In a live build, roles would be enforced by the server.</Notice>
+          <div className="flex justify-end sm:col-span-2">
+            <Button type="submit"><Save className="size-4" aria-hidden="true" />Save</Button>
+          </div>
+        </form>
+      </ProfileSection>
+    </ProfileShell>
   );
 };

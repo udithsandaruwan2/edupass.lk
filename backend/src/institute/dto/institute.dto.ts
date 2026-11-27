@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsOptional,
@@ -22,6 +23,15 @@ export class InviteStaffDto {
   @IsOptional()
   @IsEnum(StaffRole)
   role?: StaffRole;
+}
+
+export class UpdateInstituteSettingsDto {
+  @IsString()
+  organisationId!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  blockLmsWhenTuitionOverdue?: boolean;
 }
 
 export class CreateSessionDto {
@@ -45,6 +55,44 @@ export class CreateSessionDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsString()
+  joinUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  recordingUrl?: string;
+}
+
+export class UpdateSessionDto {
+  @IsString()
+  organisationId!: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  title?: string;
+
+  @IsOptional()
+  @IsDateString()
+  startsAt?: string;
+
+  @IsOptional()
+  @IsString()
+  endsAt?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @IsOptional()
+  @IsString()
+  joinUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  recordingUrl?: string;
 }
 
 export class AttendanceMarkDto {

@@ -1,7 +1,7 @@
 # T-056 — Staff Gate shell (scan / verify)
 
 - **Milestone:** M1 (Phase 9)
-- **Feature:** `FEAT-029`
+- **Feature:** `FEAT-030`
 - **Size:** L
 - **Risk:** medium
 - **Depends on:** T-040

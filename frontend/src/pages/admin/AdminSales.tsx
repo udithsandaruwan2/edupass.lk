@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Check, CircleDollarSign, ClipboardList, CreditCard, RotateCcw, Wallet, X } from 'lucide-react';
+import { Check, CircleDollarSign, ClipboardList, CreditCard, Eye, Plus, RotateCcw, Wallet, X } from 'lucide-react';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { DataTable, type Column } from '../../components/ui/DataTable';
-import { ConfirmDialog } from '../../components/ui/Dialog';
-import { Select } from '../../components/ui/Field';
-import { Card } from '../../components/ui/Primitives';
+import { ConfirmDialog, Modal } from '../../components/ui/Dialog';
+import { Input, Select, Textarea } from '../../components/ui/Field';
+import { Card, Notice } from '../../components/ui/Primitives';
 import { StatCard, StatGrid } from '../../components/ui/StatCard';
 import { Tabs } from '../../components/ui/Tabs';
 import { DEMO_ACCOUNTS } from '../../contexts/AuthContext';
@@ -18,8 +18,14 @@ import type { Order, RefundRequest, Ticket } from '../../types';
 import { ticketsIn } from '../../utils/analytics';
 import { formatDate, formatDateTime } from '../../utils/date';
 import { PAYMENT_LABELS, formatLKR, formatNumber } from '../../utils/format';
-import { useAdminOrders, useAdminRefunds, useAdminTickets } from './useAdminApi';
-import { reviewAdminRefund } from '../../api/admin';
+import { useAdminOrders, useAdminRefunds, useAdminSeminars, useAdminTickets, useAdminUsers } from './useAdminApi';
+import {
+  getAdminTicket,
+  issueAdminCompTicket,
+  reviewAdminRefund,
+  type ApiAdminTicket,
+  type ApiAdminTicketDetail,
+} from '../../api/admin';
 import { ApiError } from '../../api/client';
 import { EmptyState } from '../../components/ui/Primitives';
 
@@ -28,33 +34,61 @@ const STATUS_OPTIONS = [{ value: '', label: 'All statuses' }, { value: 'paid', l
 export const AdminBookingsPage: React.FC = () => {
   useDocumentTitle('Booking management');
   const api = useAdminOrders();
+  const [status, setStatus] = useState('');
   if (!api.usingMocks) {
+    const rows = status ? api.rows.filter((o) => o.status === status) : api.rows;
+    const columns: Column<(typeof api.rows)[number]>[] = [
+      { key: 'id', header: 'Order', sortValue: (o) => o.id, render: (o) => <span className="font-mono text-xs font-semibold">{o.id.slice(0, 10)}…</span> },
+      { key: 'buyer', header: 'Student', sortValue: (o) => o.buyerName ?? '', render: (o) => <div><p className="font-semibold text-fg">{o.buyerName}</p><p className="text-xs text-muted">{o.buyerEmail}</p></div> },
+      { key: 'org', header: 'Organiser', sortValue: (o) => o.organisationName ?? '', render: (o) => o.organisationName, hideBelow: 'md' },
+      { key: 'source', header: 'Source', sortValue: (o) => o.source ?? '', render: (o) => o.source === 'ADMIN_COMP' ? 'Comp' : 'Checkout', hideBelow: 'sm' },
+      { key: 'total', header: 'Total', align: 'right', sortValue: (o) => o.totalLkr, render: (o) => (o.source === 'ADMIN_COMP' ? '—' : formatLKR(o.totalLkr)) },
+      { key: 'date', header: 'Date', sortValue: (o) => o.createdAt, render: (o) => formatDate(o.createdAt), hideBelow: 'lg' },
+      { key: 'status', header: 'Status', sortValue: (o) => o.status, render: (o) => <StatusBadge status={o.status === 'PAID' ? 'paid' : o.status === 'REFUNDED' ? 'refunded' : 'pending'} /> },
+    ];
     return (
       <>
-        <PageHeader title="Booking management" description={`${api.rows.length} orders`} />
+        <PageHeader title="Booking management" description={`${formatNumber(api.rows.length)} orders`} />
         <Card>
           {api.loading ? (
             <p className="p-5 text-sm text-muted">Loading…</p>
           ) : api.rows.length === 0 ? (
             <EmptyState icon={<ClipboardList className="size-5" aria-hidden="true" />} title="No orders" description="No checkout orders yet." />
           ) : (
-            <ul className="divide-y divide-line">
-              {api.rows.map((o) => (
-                <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
-                  <span className="font-mono text-xs">{o.id}</span>
-                  <StatusBadge status={o.status === 'PAID' ? 'paid' : o.status === 'REFUNDED' ? 'refunded' : 'pending'} />
-                  <span>{formatLKR(o.totalLkr)}</span>
-                  <span className="text-muted">{formatDate(o.createdAt)}</span>
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              rows={rows}
+              columns={columns}
+              rowKey={(o) => o.id}
+              caption="All bookings"
+              searchText={(o) => `${o.id} ${o.buyerName ?? ''} ${o.buyerEmail ?? ''} ${o.organisationName ?? ''}`}
+              searchPlaceholder="Order, student or organiser"
+              initialSort={{ key: 'date', dir: 'desc' }}
+              exportName="edupass-all-bookings"
+              pageSize={15}
+              toolbar={
+                <Select
+                  label="Status"
+                  hideLabel
+                  value={status}
+                  onValueChange={setStatus}
+                  options={[
+                    { value: '', label: 'All statuses' },
+                    { value: 'PAID', label: 'Paid' },
+                    { value: 'AWAITING_SLIP', label: 'Awaiting slip' },
+                    { value: 'UNDER_REVIEW', label: 'Under review' },
+                    { value: 'REFUNDED', label: 'Refunded' },
+                    { value: 'REJECTED', label: 'Rejected' },
+                  ]}
+                  className="w-44"
+                />
+              }
+            />
           )}
         </Card>
       </>
     );
   }
   const c = useCatalog();
-  const [status, setStatus] = useState('');
   const rows = c.orders.filter((o) => !status || o.status === status);
   const title = (o: Order) => c.seminarById.get(o.lines[0]!.seminarId)?.title ?? '';
   const columns: Column<Order>[] = [
@@ -81,28 +115,179 @@ export const AdminBookingsPage: React.FC = () => {
 export const AdminTicketsPage: React.FC = () => {
   useDocumentTitle('Ticket management');
   const api = useAdminTickets();
+  const users = useAdminUsers();
+  const seminars = useAdminSeminars();
+  const toast = useToast();
+  const [status, setStatus] = useState('');
+  const [source, setSource] = useState('');
+  const [detail, setDetail] = useState<ApiAdminTicketDetail | null>(null);
+  const [compOpen, setCompOpen] = useState(false);
+  const [comp, setComp] = useState({ studentUserId: '', seminarId: '', ticketTypeId: '', holderName: '', note: '' });
+  const [issuing, setIssuing] = useState(false);
+  const [voiding, setVoiding] = useState<Ticket | null>(null);
+
   if (!api.usingMocks) {
+    const students = users.rows.filter((u) => u.kind === 'STUDENT' || u.student);
+    const seminar = seminars.rows.find((s) => s.id === comp.seminarId);
+    const ticketTypes = seminar?.ticketTypes ?? [];
+    const selectedType = ticketTypes.find((t) => t.id === comp.ticketTypeId);
+    const remaining = selectedType ? selectedType.capacity - selectedType.sold : null;
+
+    const rows = api.rows.filter(
+      (t) => (!status || t.status === status) && (!source || t.source === source),
+    );
+    const open = (t: ApiAdminTicket) => {
+      if (!api.enabled) return;
+      void getAdminTicket(api.token, t.id)
+        .then(setDetail)
+        .catch((err) => toast(err instanceof ApiError ? err.message : 'Failed to load ticket', { tone: 'error' }));
+    };
+    const issue = () => {
+      if (!api.enabled || !comp.studentUserId || !comp.seminarId || !comp.ticketTypeId) return;
+      setIssuing(true);
+      void issueAdminCompTicket(api.token, {
+        studentUserId: comp.studentUserId,
+        seminarId: comp.seminarId,
+        ticketTypeId: comp.ticketTypeId,
+        holderName: comp.holderName || undefined,
+        note: comp.note || undefined,
+      })
+        .then((res) => {
+          api.reload();
+          setCompOpen(false);
+          setComp({ studentUserId: '', seminarId: '', ticketTypeId: '', holderName: '', note: '' });
+          toast(`Complimentary ticket ${res.code} issued`, { tone: 'success' });
+          if (res.warning) toast(res.warning, { tone: 'info' });
+        })
+        .catch((err) => toast(err instanceof ApiError ? err.message : 'Issue failed', { tone: 'error' }))
+        .finally(() => setIssuing(false));
+    };
+    const columns: Column<ApiAdminTicket>[] = [
+      { key: 'code', header: 'Code', sortValue: (t) => t.code, render: (t) => <span className="font-mono text-xs font-semibold">{t.code}</span> },
+      { key: 'holder', header: 'Holder', sortValue: (t) => t.holderName ?? '', render: (t) => t.holderName },
+      { key: 'seminar', header: 'Seminar', sortValue: (t) => t.seminarTitle ?? '', render: (t) => <span className="line-clamp-1">{t.seminarTitle}</span>, hideBelow: 'md' },
+      { key: 'source', header: 'Source', sortValue: (t) => t.source ?? '', render: (t) => (t.source === 'ADMIN_COMP' ? <span className="font-semibold text-brand">Comp</span> : 'Paid'), hideBelow: 'sm' },
+      { key: 'status', header: 'Status', sortValue: (t) => t.status, render: (t) => <StatusBadge status={t.status === 'VALID' ? 'valid' : t.status === 'CHECKED_IN' ? 'checked_in' : 'cancelled'} /> },
+      {
+        key: 'act',
+        header: 'Action',
+        align: 'right',
+        render: (t) => (
+          <Button variant="ghost" size="sm" onClick={() => open(t)} aria-label={`View ${t.code}`}>
+            <Eye className="size-4" aria-hidden="true" />
+          </Button>
+        ),
+      },
+    ];
     return (
       <>
-        <PageHeader title="Ticket management" description={`${api.rows.length} tickets`} />
+        <PageHeader
+          title="Ticket management"
+          description={`${formatNumber(api.rows.length)} tickets`}
+          actions={
+            <Button onClick={() => setCompOpen(true)}>
+              <Plus className="size-4" aria-hidden="true" />
+              Issue complimentary
+            </Button>
+          }
+        />
         <Card>
-          <ul className="divide-y divide-line">
-            {api.rows.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
-                <span className="font-mono font-semibold">{t.code}</span>
-                <StatusBadge status={t.status === 'VALID' ? 'valid' : t.status === 'CHECKED_IN' ? 'checked_in' : 'cancelled'} />
-              </li>
-            ))}
-          </ul>
+          {api.loading ? (
+            <p className="p-5 text-sm text-muted">Loading…</p>
+          ) : (
+            <DataTable
+              rows={rows}
+              columns={columns}
+              rowKey={(t) => t.id}
+              caption="Tickets"
+              searchText={(t) => `${t.code} ${t.holderName ?? ''} ${t.seminarTitle ?? ''} ${t.buyerEmail ?? ''}`}
+              searchPlaceholder="Code, holder or seminar"
+              initialSort={{ key: 'code', dir: 'asc' }}
+              exportName="edupass-tickets"
+              pageSize={15}
+              onRowClick={open}
+              toolbar={
+                <>
+                  <Select label="Status" hideLabel value={status} onValueChange={setStatus} options={[{ value: '', label: 'All statuses' }, { value: 'VALID', label: 'Valid' }, { value: 'CHECKED_IN', label: 'Checked in' }, { value: 'VOID', label: 'Void' }, { value: 'PENDING', label: 'Pending' }]} className="w-40" />
+                  <Select label="Source" hideLabel value={source} onValueChange={setSource} options={[{ value: '', label: 'All sources' }, { value: 'CHECKOUT', label: 'Paid checkout' }, { value: 'ADMIN_COMP', label: 'Complimentary' }]} className="w-44" />
+                </>
+              }
+            />
+          )}
         </Card>
+        <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title={detail?.code ?? 'Ticket'} description={detail?.holderName} placement="right">
+          {detail && (
+            <div className="space-y-4 text-sm">
+              <dl className="grid grid-cols-2 gap-3">
+                {[
+                  ['Seminar', detail.seminarTitle],
+                  ['Status', detail.status],
+                  ['Source', detail.source === 'ADMIN_COMP' ? 'Complimentary' : 'Checkout'],
+                  ['Buyer', detail.buyerEmail],
+                  ['Order', detail.orderId],
+                  ['Checked in', detail.checkedInAt ? formatDateTime(detail.checkedInAt) : '—'],
+                  ['Issued', formatDate(detail.createdAt)],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-xs text-muted">{k}</dt>
+                    <dd className="font-semibold text-fg break-all">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {detail.adminNote && <Notice>Admin note: {detail.adminNote}</Notice>}
+              {detail.seminarSlug && (
+                <Button to={`/seminars/${detail.seminarSlug}`} variant="secondary" size="sm">
+                  View seminar
+                </Button>
+              )}
+            </div>
+          )}
+        </Modal>
+        <Modal
+          open={compOpen}
+          onClose={() => setCompOpen(false)}
+          title="Issue complimentary ticket"
+          description="Does not increase organiser sold count or create a platform fee."
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setCompOpen(false)}>Cancel</Button>
+              <Button onClick={issue} disabled={issuing || !comp.studentUserId || !comp.seminarId || !comp.ticketTypeId}>
+                {issuing ? 'Issuing…' : 'Issue ticket'}
+              </Button>
+            </>
+          }
+        >
+          <div className="grid gap-4">
+            <Select
+              label="Student"
+              value={comp.studentUserId}
+              onValueChange={(v) => setComp({ ...comp, studentUserId: v })}
+              options={[{ value: '', label: 'Select student' }, ...students.map((s) => ({ value: s.id, label: `${s.name} (${s.email})` }))]}
+            />
+            <Select
+              label="Seminar"
+              value={comp.seminarId}
+              onValueChange={(v) => setComp({ ...comp, seminarId: v, ticketTypeId: '' })}
+              options={[{ value: '', label: 'Select seminar' }, ...seminars.rows.filter((s) => s.status === 'PUBLISHED').map((s) => ({ value: s.id, label: s.title }))]}
+            />
+            <Select
+              label="Ticket type"
+              value={comp.ticketTypeId}
+              onValueChange={(v) => setComp({ ...comp, ticketTypeId: v })}
+              options={[{ value: '', label: 'Select type' }, ...ticketTypes.map((t) => ({ value: t.id, label: `${t.name} (${t.sold}/${t.capacity} paid sold)` }))]}
+            />
+            {remaining != null && remaining <= 0 && (
+              <Notice tone="warning">Paid capacity is full. Comp ticket can still be issued and will not change sold count.</Notice>
+            )}
+            <Input label="Holder name (optional)" value={comp.holderName} onValueChange={(v) => setComp({ ...comp, holderName: v })} />
+            <Textarea label="Admin note (optional)" rows={2} value={comp.note} onValueChange={(v) => setComp({ ...comp, note: v })} />
+          </div>
+        </Modal>
       </>
     );
   }
   const c = useCatalog();
   const { patch } = useData();
-  const toast = useToast();
-  const [status, setStatus] = useState('');
-  const [voiding, setVoiding] = useState<Ticket | null>(null);
   const rows = c.tickets.filter((t) => !status || t.status === status);
   const columns: Column<Ticket>[] = [
     { key: 'code', header: 'Code', sortValue: (t) => t.code, render: (t) => <span className="font-mono text-xs font-semibold">{t.code}</span> },
@@ -141,27 +326,58 @@ const txnId = (o: Order) => o.id.replace('ORD', 'PAY');
 export const PaymentRecordsPage: React.FC = () => {
   useDocumentTitle('Payment records');
   const api = useAdminOrders();
+  const [status, setStatus] = useState('');
+  const [method, setMethod] = useState('');
   if (!api.usingMocks) {
+    const paidRows = api.rows.filter((o) => o.source !== 'ADMIN_COMP');
+    const rows = status ? paidRows.filter((o) => o.status === status) : paidRows;
+    const columns: Column<(typeof api.rows)[number]>[] = [
+      { key: 'id', header: 'Order', sortValue: (o) => o.id, render: (o) => <span className="font-mono text-xs font-semibold">{o.id.slice(0, 12)}…</span> },
+      { key: 'buyer', header: 'Buyer', sortValue: (o) => o.buyerEmail ?? '', render: (o) => o.buyerEmail, hideBelow: 'md' },
+      { key: 'amount', header: 'Amount', align: 'right', sortValue: (o) => o.totalLkr, render: (o) => formatLKR(o.totalLkr) },
+      { key: 'date', header: 'Date', sortValue: (o) => o.createdAt, render: (o) => formatDateTime(o.createdAt), hideBelow: 'lg' },
+      { key: 'status', header: 'Status', sortValue: (o) => o.status, render: (o) => <StatusBadge status={o.status === 'PAID' ? 'paid' : 'pending'} /> },
+    ];
     return (
       <>
-        <PageHeader title="Payment records" description={`${api.rows.length} orders from checkout`} />
+        <PageHeader title="Payment records" description="Bank-slip checkout history (complimentary tickets excluded)." />
         <Card>
-          <ul className="divide-y divide-line">
-            {api.rows.map((o) => (
-              <li key={o.id} className="flex justify-between px-5 py-3 text-sm">
-                <span className="font-mono text-xs">{o.id}</span>
-                <span>{formatLKR(o.totalLkr)}</span>
-                <StatusBadge status={o.status === 'PAID' ? 'paid' : 'pending'} />
-              </li>
-            ))}
-          </ul>
+          {api.loading ? (
+            <p className="p-5 text-sm text-muted">Loading…</p>
+          ) : (
+            <DataTable
+              rows={rows}
+              columns={columns}
+              rowKey={(o) => o.id}
+              caption="Payment records"
+              searchText={(o) => `${o.id} ${o.buyerEmail ?? ''} ${o.buyerName ?? ''}`}
+              searchPlaceholder="Order or email"
+              initialSort={{ key: 'date', dir: 'desc' }}
+              exportName="edupass-payments"
+              pageSize={15}
+              toolbar={
+                <Select
+                  label="Status"
+                  hideLabel
+                  value={status}
+                  onValueChange={setStatus}
+                  options={[
+                    { value: '', label: 'All statuses' },
+                    { value: 'PAID', label: 'Paid' },
+                    { value: 'AWAITING_SLIP', label: 'Awaiting slip' },
+                    { value: 'UNDER_REVIEW', label: 'Under review' },
+                    { value: 'REFUNDED', label: 'Refunded' },
+                  ]}
+                  className="w-44"
+                />
+              }
+            />
+          )}
         </Card>
       </>
     );
   }
   const c = useCatalog();
-  const [method, setMethod] = useState('');
-  const [status, setStatus] = useState('');
   const rows = c.orders.filter((o) => (!method || o.paymentMethod === method) && (!status || o.status === status));
   const paid = c.orders.filter((o) => o.status === 'paid');
   const failed = c.orders.filter((o) => o.status === 'failed');
