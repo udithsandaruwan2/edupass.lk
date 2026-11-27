@@ -305,6 +305,7 @@ export const CashierSellPage: React.FC = () => {
                       onClick={() => {
                         setStudent(h);
                         if (h.batchId) setBatchId(h.batchId);
+                        if (h.phone?.trim()) setSmsTo(h.phone.trim());
                       }}
                     >
                       <span className="font-medium">{h.name}</span>

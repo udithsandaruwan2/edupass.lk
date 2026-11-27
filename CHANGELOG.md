@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- Persist counter student phone on `StudentProfile` and prefill SMS receipt field when selecting a student.
+- Hide counter walk-up / e2e leftover seminars from the public catalogue (title + slug hygiene).
+- Remove unused institute placeholder page.
+
 ### Added
 
 - (none yet)

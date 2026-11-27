@@ -4,6 +4,7 @@ export type ApiCounterStudentHit = {
   userId: string;
   name: string;
   email: string | null;
+  phone?: string | null;
   enrollmentId: string | null;
   batchId: string | null;
   batchName: string | null;
@@ -109,6 +110,7 @@ export function createCounterStudent(
     userId: string;
     name: string;
     email: string;
+    phone: string | null;
     created: boolean;
     temporaryPassword: string | null;
   }>('/counter/students', { method: 'POST', token, body });
