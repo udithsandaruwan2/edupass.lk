@@ -84,6 +84,8 @@ model StudentProfile {
   school    String?
   district  String?
   stream    String?
+  /** Optional mobile for SMS e-receipts (FEAT-042). */
+  phone     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

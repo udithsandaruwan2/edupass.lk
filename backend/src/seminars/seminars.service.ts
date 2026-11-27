@@ -51,9 +51,11 @@ export class SeminarsService {
       include: ticketInclude,
       orderBy: { startsAt: 'asc' },
     });
-    // Seed/demo hygiene (FR-L03): hide e2e leftover titles from public feeds.
+    // Seed/demo hygiene (FR-L03): hide e2e / counter-test leftovers from public feeds.
+    const demoNoise =
+      /\b(XX|e2e|test2)\b|counter-walkup|walkup-seminar/i;
     return rows
-      .filter((r) => !/\b(XX|e2e|test2)\b/i.test(r.title))
+      .filter((r) => !demoNoise.test(r.title) && !demoNoise.test(r.slug))
       .map(toSeminarResponse);
   }
 
