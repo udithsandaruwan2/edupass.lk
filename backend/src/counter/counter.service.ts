@@ -86,7 +86,12 @@ export class CounterService {
     ];
     const users = await this.prisma.user.findMany({
       where: { id: { in: userIds } },
-      select: { id: true, name: true, email: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        student: { select: { phone: true } },
+      },
     });
     const byId = new Map(users.map((u) => [u.id, u]));
 
@@ -97,7 +102,12 @@ export class CounterService {
         id: { notIn: userIds },
         student: { isNot: null },
       },
-      select: { id: true, name: true, email: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        student: { select: { phone: true } },
+      },
       take: 10,
     });
 
@@ -109,6 +119,7 @@ export class CounterService {
           userId: e.studentUserId!,
           name: u?.name ?? e.displayName,
           email: u?.email ?? null,
+          phone: u?.student?.phone ?? null,
           enrollmentId: e.id,
           batchId: e.batchId,
           batchName: e.batch?.name ?? null,
@@ -123,6 +134,7 @@ export class CounterService {
         userId: u.id,
         name: u.name,
         email: u.email,
+        phone: u.student?.phone ?? null,
         enrollmentId: null as string | null,
         batchId: null as string | null,
         batchName: null as string | null,
@@ -134,6 +146,7 @@ export class CounterService {
 
   async createOrLinkStudent(dto: CreateCounterStudentDto) {
     const email = dto.email.trim().toLowerCase();
+    const phone = dto.phone?.trim() || null;
     let user = await this.prisma.user.findUnique({ where: { email } });
     let tempPassword: string | null = null;
     let created = false;
@@ -153,6 +166,7 @@ export class CounterService {
               school: dto.school,
               stream: dto.stream,
               examYear: dto.examYear,
+              phone,
             },
           },
         },
@@ -170,15 +184,30 @@ export class CounterService {
             school: dto.school,
             stream: dto.stream,
             examYear: dto.examYear,
+            phone,
           },
+        });
+      } else if (phone && phone !== profile.phone) {
+        await this.prisma.studentProfile.update({
+          where: { userId: user.id },
+          data: { phone },
         });
       }
     }
+
+    const savedPhone =
+      (
+        await this.prisma.studentProfile.findUnique({
+          where: { userId: user.id },
+          select: { phone: true },
+        })
+      )?.phone ?? null;
 
     return {
       userId: user.id,
       name: user.name,
       email: user.email,
+      phone: savedPhone,
       created,
       temporaryPassword: tempPassword,
     };
