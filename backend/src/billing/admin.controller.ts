@@ -11,15 +11,23 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AdminGuard } from '../common/guards/admin.guard';
+import {
+  CurrentUser,
+  type AuthUser,
+} from '../common/decorators/current-user.decorator';
 import { AdminBillingService } from './admin-billing.service';
 import {
   AssignSubscriptionDto,
   PatchOrganisationDto,
+  PatchUserDto,
+  UpdatePlanDto,
   UpdateSettingsDto,
   UpsertPlanDto,
 } from './dto/billing.dto';
 import {
+  AdminCompTicketDto,
   AdminReviewRefundDto,
+  PatchAdminSeminarDto,
   UpsertAnnouncementDto,
   UpsertBannerDto,
   UpsertCategoryDto,
@@ -42,8 +50,13 @@ export class AdminController {
   }
 
   @Patch('plans/:id')
-  updatePlan(@Param('id') id: string, @Body() dto: UpsertPlanDto) {
+  updatePlan(@Param('id') id: string, @Body() dto: UpdatePlanDto) {
     return this.admin.updatePlan(id, dto);
+  }
+
+  @Delete('plans/:id')
+  deletePlan(@Param('id') id: string) {
+    return this.admin.deletePlan(id);
   }
 
   @Get('settings')
@@ -89,14 +102,38 @@ export class AdminController {
     return this.admin.listUsers();
   }
 
+  @Patch('users/:id')
+  patchUser(
+    @Param('id') id: string,
+    @Body() dto: PatchUserDto,
+    @CurrentUser() admin: AuthUser,
+  ) {
+    return this.admin.patchUser(id, dto, admin.userId);
+  }
+
+  @Get('users/:id')
+  user(@Param('id') id: string) {
+    return this.admin.getUser(id);
+  }
+
   @Get('organisations')
   organisations() {
     return this.admin.listOrganisations();
   }
 
+  @Get('organisations/:id')
+  organisation(@Param('id') id: string) {
+    return this.admin.getOrganisation(id);
+  }
+
   @Get('seminars')
   seminars() {
     return this.admin.listSeminars();
+  }
+
+  @Patch('seminars/:id')
+  patchSeminar(@Param('id') id: string, @Body() dto: PatchAdminSeminarDto) {
+    return this.admin.patchSeminar(id, dto);
   }
 
   @Get('orders')
@@ -107,6 +144,19 @@ export class AdminController {
   @Get('tickets')
   tickets() {
     return this.admin.listTickets();
+  }
+
+  @Post('tickets/comp')
+  issueComp(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: AdminCompTicketDto,
+  ) {
+    return this.admin.issueCompTicket(user.userId, dto);
+  }
+
+  @Get('tickets/:id')
+  ticket(@Param('id') id: string) {
+    return this.admin.getTicket(id);
   }
 
   @Get('refunds')

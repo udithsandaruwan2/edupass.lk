@@ -3,15 +3,18 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   CommerceOrderStatus,
   CommercePaymentMethod,
+  FeeLineStatus,
   Prisma,
   SeminarStatus,
   TicketLifecycle,
 } from '@prisma/client';
 import { randomBytes } from 'crypto';
+import { PlatformSettingsService } from '../prisma/platform-settings.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommissionService } from './commission.service';
 import { CheckoutDto } from './dto/commerce.dto';
@@ -75,9 +78,22 @@ export class CheckoutService {
     private readonly prisma: PrismaService,
     private readonly commission: CommissionService,
     private readonly seats: SeatsService,
+    private readonly settings: PlatformSettingsService,
   ) {}
 
   async checkout(studentUserId: string, dto: CheckoutDto) {
+    const platform = await this.settings.get();
+    if (platform.maintenanceMode) {
+      throw new ServiceUnavailableException(
+        'Bookings are paused for maintenance. Please try again shortly.',
+      );
+    }
+    const totalTickets = dto.lines.reduce((n, l) => n + l.quantity, 0);
+    if (totalTickets > platform.maxTicketsPerOrder) {
+      throw new BadRequestException(
+        `At most ${platform.maxTicketsPerOrder} tickets per order`,
+      );
+    }
     const method = dto.paymentMethod ?? CommercePaymentMethod.BANK_TRANSFER;
     if (method !== CommercePaymentMethod.BANK_TRANSFER) {
       throw new BadRequestException(
@@ -312,6 +328,142 @@ export class CheckoutService {
         data: { sold: { increment: line.quantity } },
       });
     }
+  }
+
+  /**
+   * Counter walk-up cash: PAID order + VALID tickets + platform fee line
+   * in one transaction. Commission % snapshotted like public checkout.
+   */
+  async counterWalkUpCash(input: {
+    organisationId: string;
+    studentUserId: string;
+    buyerName: string;
+    buyerEmail: string;
+    lines: { ticketTypeId: string; quantity: number }[];
+  }) {
+    if (!input.lines.length) {
+      throw new BadRequestException('At least one seminar ticket line required');
+    }
+
+    const ticketTypeIds = input.lines.map((l) => l.ticketTypeId);
+    const types = await this.prisma.ticketType.findMany({
+      where: { id: { in: ticketTypeIds } },
+      include: { seminar: true },
+    });
+    if (types.length !== new Set(ticketTypeIds).size) {
+      throw new BadRequestException('One or more ticket types were not found');
+    }
+
+    const byId = new Map(types.map((t) => [t.id, t]));
+    let subtotal = 0;
+    const resolved: {
+      ticketTypeId: string;
+      seminarId: string;
+      title: string;
+      ticketName: string;
+      quantity: number;
+      unitPriceLkr: number;
+    }[] = [];
+
+    for (const line of input.lines) {
+      const tt = byId.get(line.ticketTypeId);
+      if (!tt) throw new BadRequestException('Ticket type not found');
+      if (tt.seminar.organisationId !== input.organisationId) {
+        throw new BadRequestException('Ticket type not in this organisation');
+      }
+      if (tt.seminar.status !== SeminarStatus.PUBLISHED) {
+        throw new BadRequestException(`Seminar ${tt.seminar.title} is not on sale`);
+      }
+      const available = tt.capacity - tt.sold;
+      if (line.quantity > available) {
+        throw new BadRequestException(
+          `Not enough seats for ${tt.name} (available ${available})`,
+        );
+      }
+      if (line.quantity < 1) {
+        throw new BadRequestException('Quantity must be at least 1');
+      }
+      subtotal += tt.priceLkr * line.quantity;
+      resolved.push({
+        ticketTypeId: tt.id,
+        seminarId: tt.seminarId,
+        title: tt.seminar.title,
+        ticketName: tt.name,
+        quantity: line.quantity,
+        unitPriceLkr: tt.priceLkr,
+      });
+    }
+
+    const percent = await this.commission.resolvePercentForOrganisation(
+      input.organisationId,
+    );
+    const feeAmount = this.commission.feeAmountLkr(subtotal, percent);
+
+    const order = await this.prisma.$transaction(async (tx) => {
+      for (const line of resolved) {
+        const fresh = await tx.ticketType.findUniqueOrThrow({
+          where: { id: line.ticketTypeId },
+        });
+        if (fresh.capacity - fresh.sold < line.quantity) {
+          throw new BadRequestException('Inventory changed; retry sale');
+        }
+      }
+
+      const created = await tx.order.create({
+        data: {
+          studentUserId: input.studentUserId,
+          organisationId: input.organisationId,
+          status: CommerceOrderStatus.PAID,
+          paymentMethod: CommercePaymentMethod.CASH,
+          buyerName: input.buyerName,
+          buyerEmail: input.buyerEmail,
+          buyerPhone: '',
+          subtotalLkr: subtotal,
+          bookingFeeLkr: 0,
+          totalLkr: subtotal,
+          commissionPercentSnapshot: percent,
+          lines: {
+            create: resolved.map((l) => ({
+              seminarId: l.seminarId,
+              ticketTypeId: l.ticketTypeId,
+              quantity: l.quantity,
+              unitPriceLkr: l.unitPriceLkr,
+              attendeeNames: [],
+            })),
+          },
+        },
+        include: { lines: true },
+      });
+
+      await this.issuePendingTickets(tx, created.id);
+
+      await tx.platformFeeLine.create({
+        data: {
+          orderId: created.id,
+          organisationId: input.organisationId,
+          commissionPercent: percent,
+          ticketSubtotalLkr: subtotal,
+          feeAmountLkr: feeAmount,
+          status: FeeLineStatus.ACTIVE,
+        },
+      });
+
+      return created;
+    });
+
+    return {
+      orderId: order.id,
+      totalLkr: subtotal,
+      platformFeeAmountLkr: feeAmount,
+      lines: resolved.map((l) => ({
+        ticketTypeId: l.ticketTypeId,
+        seminarId: l.seminarId,
+        description: `${l.title} — ${l.ticketName}`,
+        qty: l.quantity,
+        unitPriceLkr: l.unitPriceLkr,
+        amountLkr: l.unitPriceLkr * l.quantity,
+      })),
+    };
   }
 
   async voidTicketsForOrder(

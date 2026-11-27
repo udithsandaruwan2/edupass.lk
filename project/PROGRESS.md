@@ -1,8 +1,8 @@
 # EduPass — progress plan (beginning → end)
 
-> **Canonical checklist.** Updated **2026-11-12**.  
-> Detail: `project/05-plan.md` · tasks: `project/05-plan/tasks/` · product: `docs/product/` · live state: `project/STATE.md`  
-> Branch tip: **`development`**
+> **Canonical checklist.** Updated **2026-11-27**.  
+> Detail: `project/05-plan.md` · Phase 10: `05-plan-phase10-production.md` · tasks: `project/05-plan/tasks/` · product: `docs/product/` · live state: `project/STATE.md`  
+> Branch tip: **`feat/backend/counter-pos`** → merge to `development` (G6 production still human)
 
 **Scoreboard**
 
@@ -15,6 +15,9 @@
 | Phase 8 T-012…T-034 | 23/23 | — |
 | Phase 9 Student mobile (plan) | docs proposed | G1–G4 Phase-9 human |
 | Phase 9 build T-040…T-055 | 0/16 | after G4 |
+| FEAT-029 Campus LMS (T-057) | shipped with Phase 10 branch | — |
+| Phase 10 Counter / production (plan) | G1–G4 approved 2026-11-27 | — |
+| Phase 10 build T-060…T-082 | 23/23 | awaiting G6 human |
 | Phase F PayHere | — | 1 (held) |
 
 Legend: `[x]` done · `[ ]` open · `[~]` proposed / awaiting human
@@ -34,6 +37,7 @@ Legend: `[x]` done · `[ ]` open · `[~]` proposed / awaiting human
 - [x] **G5** Merge-ready v0.1 (2026-11-10)
 - [ ] **G6** Release to production — human only (does **not** freeze Phase 8)
 - [~] **G1–G4 Phase-9** Student mobile — docs proposed 2026-11-12 (awaiting human)
+- [x] **G1–G4 Phase-10** Production & Counter Ops — approved 2026-11-27 · `project/10-README.md`
 
 ---
 
@@ -201,6 +205,21 @@ Intake → Discovery → PRD/Catalog → Architecture
 | 2026-11-10 | G0–G5; Nest stack; bank path; institute; tuition |
 | 2026-11-11 | T-010 production harden + SMTP |
 | 2026-11-12 | Tickets/orders hydrate; bank payout API; Phase 8 full ship to `development` |
+| 2026-11-24 | FEAT-029 Campus LMS backend + UI (in build) |
+| 2026-11-25 | Phase 10 Production & Counter Ops docs proposed |
+
+---
+
+## 10b. Phase 10 — Production & Counter Ops (proposed)
+
+Review pack: **`project/10-README.md`**
+
+- [x] G1 discovery · G2 PRD/catalog · G4 plan (T-060…T-082)
+- [x] M1 Counter foundation (register, enrol, cash tuition, receipt, activity, e2e)
+- [x] M2 Counter catalogue + seminar cash + daily report (T-068…T-072)
+- [x] M3 Student payments hub + Learning refresh + Playwright receipt (T-073…T-075)
+- [x] M4 LMS uploads + production polish (T-076…T-080)
+- [x] M5 SMS adapter + PDF receipts (T-081, T-082)
 
 ---
 
@@ -210,6 +229,11 @@ Intake → Discovery → PRD/Catalog → Architecture
 |---|---|
 | This checklist | `project/PROGRESS.md` |
 | Live phase/gate | `project/STATE.md` |
+| Phase 10 review pack | `project/10-README.md` |
+| Phase 10 discovery | `project/10-phase-production-discovery.md` |
+| Phase 10 PRD | `project/10-phase-production-prd.md` |
+| Phase 10 plan | `project/05-plan-phase10-production.md` |
+| Counter POS spec | `project/06-specs/FEAT-031-counter-pos.md` |
 | Phase 9 mobile discovery | `project/09-mobile-student-discovery.md` |
 | Phase 9 mobile PRD | `project/09-mobile-student-prd.md` |
 | Phase 9 mobile plan | `project/05-plan-phase9-mobile.md` |

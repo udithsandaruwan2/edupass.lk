@@ -38,15 +38,59 @@ export const AdminOverview: React.FC = () => {
   const pendingOrgs = c.organisers.filter((o) => o.status === 'pending');
   const openRefunds = c.refunds.filter((r) => r.status === 'open');
 
+  const attentionCount = pendingOrgs.length + openRefunds.length;
+  const platformRev = paid.reduce((n, o) => n + platformRevenue(o), 0);
+
   return (
     <>
-      <PageHeader title="Admin overview" description="Platform health across students, organisers and sales." />
-      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-        <StatCard label="Total students" value={formatNumber(c.students.length)} icon={GraduationCap} delta={{ value: changePct(studentsByMonth), period: 'last month' }} trend={studentsByMonth} to="/admin/users" />
-        <StatCard label="Total organisers" value={formatNumber(c.organisers.length)} icon={Building2} hint={`${pendingOrgs.length} awaiting approval`} to="/admin/organisers" />
-        <StatCard label="Total seminars" value={formatNumber(c.seminars.length)} icon={BookOpenCheck} hint={`${c.listed.length} on sale`} to="/admin/seminars" />
-        <StatCard label="Total bookings" value={formatNumber(c.orders.length)} icon={ClipboardList} delta={{ value: changePct(months.map((m) => m.orders)), period: 'last month' }} trend={months.map((m) => m.orders)} to="/admin/bookings" />
-        <StatCard label="Platform revenue" value={formatLKR(paid.reduce((n, o) => n + platformRevenue(o), 0))} icon={CircleDollarSign} hint="Fees + 5% commission" to="/admin/revenue" />
+      <PageHeader
+        title="Admin overview"
+        description={
+          attentionCount
+            ? `${attentionCount} item${attentionCount === 1 ? '' : 's'} need review before the queue is clear.`
+            : 'Platform queue is clear. Monitor sales and organiser health below.'
+        }
+      />
+
+      <Card className="overflow-hidden">
+        <CardHeader
+          title="Needs attention"
+          actions={
+            attentionCount > 0 ? (
+              <span className="rounded-md bg-warning/15 px-2 py-1 text-xs font-semibold text-fg">{attentionCount} open</span>
+            ) : undefined
+          }
+        />
+        <ul className="divide-y divide-line">
+          {pendingOrgs.map((o) => (
+            <li key={o.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+              <span className="min-w-0">
+                <span className="block font-semibold text-fg">{o.name}</span>
+                <span className="text-muted">Organiser awaiting approval · {relativeTime(o.joinedAt)}</span>
+              </span>
+              <Button to="/admin/organisers" variant="secondary" size="sm">Review</Button>
+            </li>
+          ))}
+          {openRefunds.map((r) => (
+            <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+              <span className="min-w-0">
+                <span className="block font-semibold text-fg">Refund {formatLKR(r.amount)}</span>
+                <span className="text-muted">{r.orderId} · {relativeTime(r.createdAt)}</span>
+              </span>
+              <Button to="/admin/refunds" variant="secondary" size="sm">Review</Button>
+            </li>
+          ))}
+          {attentionCount === 0 && (
+            <li className="px-5 py-8 text-center text-sm text-muted">Nothing needs attention right now.</li>
+          )}
+        </ul>
+      </Card>
+
+      <div className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Students" value={formatNumber(c.students.length)} icon={GraduationCap} delta={{ value: changePct(studentsByMonth), period: 'last month' }} trend={studentsByMonth} to="/admin/users" />
+        <StatCard label="Organisers" value={formatNumber(c.organisers.length)} icon={Building2} hint={`${pendingOrgs.length} awaiting approval`} to="/admin/organisers" />
+        <StatCard label="Bookings" value={formatNumber(c.orders.length)} icon={ClipboardList} delta={{ value: changePct(months.map((m) => m.orders)), period: 'last month' }} trend={months.map((m) => m.orders)} to="/admin/bookings" />
+        <StatCard label="Platform revenue" value={formatLKR(platformRev)} icon={CircleDollarSign} hint="Fees + 5% commission" to="/admin/revenue" />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -54,22 +98,17 @@ export const AdminOverview: React.FC = () => {
           <BarChart data={months.map((m) => ({ label: m.label, values: [m.tickets] }))} seriesNames={['Tickets']} ariaLabel="Column chart of tickets sold per month" />
         </ChartCard>
         <Card>
-          <CardHeader title="Needs attention" />
-          <ul className="divide-y divide-line">
-            {pendingOrgs.map((o) => (
-              <li key={o.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
-                <span className="min-w-0"><span className="block font-semibold text-fg">{o.name}</span><span className="text-muted">Organiser awaiting approval · {relativeTime(o.joinedAt)}</span></span>
-                <Button to="/admin/organisers" variant="secondary" size="sm">Review</Button>
-              </li>
-            ))}
-            {openRefunds.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
-                <span className="min-w-0"><span className="block font-semibold text-fg">Refund {formatLKR(r.amount)}</span><span className="text-muted">{r.orderId} · {relativeTime(r.createdAt)}</span></span>
-                <Button to="/admin/refunds" variant="secondary" size="sm">Review</Button>
-              </li>
-            ))}
-            {pendingOrgs.length + openRefunds.length === 0 && <li className="px-5 py-6 text-center text-sm text-muted">Nothing needs attention.</li>}
-          </ul>
+          <CardHeader title="Catalogue" actions={<Button to="/admin/seminars" variant="ghost" size="sm">Seminars</Button>} />
+          <dl className="grid grid-cols-2 gap-3 p-5 text-sm">
+            <div className="rounded-lg border border-line px-4 py-3">
+              <dt className="text-xs text-muted">Seminars</dt>
+              <dd className="mt-1 text-lg font-bold tabular-nums text-fg">{formatNumber(c.seminars.length)}</dd>
+            </div>
+            <div className="rounded-lg border border-line px-4 py-3">
+              <dt className="text-xs text-muted">On sale</dt>
+              <dd className="mt-1 text-lg font-bold tabular-nums text-fg">{formatNumber(c.listed.length)}</dd>
+            </div>
+          </dl>
         </Card>
       </div>
 
@@ -84,6 +123,7 @@ export const AdminOverview: React.FC = () => {
               <span className="hidden justify-self-end sm:block"><StatusBadge status={o.status} /></span>
             </li>
           ))}
+          {c.orders.length === 0 && <li className="px-5 py-6 text-center text-sm text-muted">No bookings yet.</li>}
         </ul>
       </Card>
     </>

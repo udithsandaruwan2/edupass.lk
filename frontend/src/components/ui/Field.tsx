@@ -1,5 +1,5 @@
-import React, { useId } from 'react';
-import { ChevronDown, Minus, Plus } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Minus, Plus } from 'lucide-react';
 
 const controlBase =
   'w-full min-w-0 rounded-md border bg-page px-3.5 text-sm text-fg placeholder:text-muted transition-colors focus-visible:border-brand disabled:opacity-60';
@@ -90,35 +90,195 @@ export const Textarea: React.FC<TextareaProps> = ({ label, error, hint, required
   </Field>
 );
 
-type SelectProps = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange'> & {
+type SelectProps = {
   label: string;
   error?: string;
   hint?: string;
   hideLabel?: boolean;
+  required?: boolean;
+  className?: string;
   options: { value: string; label: string }[];
+  value?: string;
+  defaultValue?: string;
+  name?: string;
+  disabled?: boolean;
   onValueChange?: (value: string) => void;
 };
 
-export const Select: React.FC<SelectProps> = ({ label, error, hint, hideLabel, required, className = '', options, onValueChange, ...rest }) => (
-  <Field label={label} error={error} hint={hint} required={required} hideLabel={hideLabel} className={className}>
-    {(a11y) => (
-      <div className="relative">
-        <select
-          {...a11y}
-          required={required}
-          onChange={(e) => onValueChange?.(e.target.value)}
-          className={`${controlBase} h-11 appearance-none pr-10 ${borderFor(error)}`}
-          {...rest}
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-      </div>
-    )}
-  </Field>
-);
+/**
+ * Themed listbox used site-wide. Prefer this over native `<select>` so open
+ * menus follow light/dark tokens (native option popups cannot be restyled).
+ */
+export const Select: React.FC<SelectProps> = ({
+  label,
+  error,
+  hint,
+  hideLabel,
+  required,
+  className = '',
+  options,
+  value,
+  defaultValue,
+  name,
+  disabled,
+  onValueChange,
+}) => {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(false);
+  const [uncontrolled, setUncontrolled] = useState(defaultValue ?? options[0]?.value ?? '');
+  const selectedValue = value ?? uncontrolled;
+  const selected = useMemo(
+    () => options.find((o) => o.value === selectedValue) ?? options[0],
+    [options, selectedValue],
+  );
+  const activeIndex = Math.max(
+    0,
+    options.findIndex((o) => o.value === selected?.value),
+  );
+  const [highlight, setHighlight] = useState(activeIndex);
+
+  useEffect(() => {
+    if (!open) return;
+    setHighlight(activeIndex);
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, activeIndex]);
+
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.querySelector<HTMLElement>(`[data-index="${highlight}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, highlight]);
+
+  const commit = (next: string) => {
+    if (value === undefined) setUncontrolled(next);
+    onValueChange?.(next);
+    setOpen(false);
+  };
+
+  return (
+    <Field label={label} error={error} hint={hint} required={required} hideLabel={hideLabel} className={className}>
+      {(a11y) => {
+        const listId = `${a11y.id}-list`;
+        const move = (delta: number) =>
+          setHighlight((i) => Math.min(options.length - 1, Math.max(0, i + delta)));
+        const onMenuKeyDown = (e: React.KeyboardEvent) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!open) setOpen(true);
+            else move(1);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!open) setOpen(true);
+            else move(-1);
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            setHighlight(0);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            setHighlight(Math.max(0, options.length - 1));
+          } else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (!open) setOpen(true);
+            else {
+              const opt = options[highlight];
+              if (opt) commit(opt.value);
+            }
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            setOpen(false);
+          } else if (e.key === 'Tab') {
+            setOpen(false);
+          }
+        };
+        return (
+          <div ref={rootRef} className="relative">
+            {name && <input type="hidden" name={name} value={selectedValue} required={required} />}
+            <button
+              {...a11y}
+              type="button"
+              disabled={disabled}
+              aria-haspopup="listbox"
+              aria-expanded={open}
+              aria-controls={listId}
+              aria-required={required || undefined}
+              onClick={() => !disabled && setOpen((o) => !o)}
+              onKeyDown={(e) => {
+                if (disabled) return;
+                onMenuKeyDown(e);
+              }}
+              className={`${controlBase} flex h-11 items-center justify-between gap-2 pr-10 text-left ${borderFor(error)} ${
+                open ? 'border-brand' : ''
+              }`}
+            >
+              <span className={`truncate ${selected ? 'text-fg' : 'text-muted'}`}>
+                {selected?.label ?? 'Select…'}
+              </span>
+              <ChevronDown
+                className={`pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted transition-transform ${
+                  open ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+            {open && (
+              <ul
+                ref={listRef}
+                id={listId}
+                role="listbox"
+                tabIndex={-1}
+                aria-labelledby={a11y.id}
+                aria-activedescendant={`${listId}-opt-${highlight}`}
+                onKeyDown={onMenuKeyDown}
+                className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-60 overflow-auto rounded-md border border-line bg-surface py-1 shadow-overlay animate-pop-in outline-none"
+              >
+                {options.map((o, index) => {
+                  const isSelected = o.value === selectedValue;
+                  const isActive = index === highlight;
+                  return (
+                    <li
+                      key={o.value}
+                      id={`${listId}-opt-${index}`}
+                      role="option"
+                      aria-selected={isSelected}
+                      data-index={index}
+                      onMouseEnter={() => setHighlight(index)}
+                      onClick={() => commit(o.value)}
+                      className={`flex cursor-pointer items-center gap-2 px-3.5 py-2.5 text-sm transition-colors ${
+                        isActive ? 'bg-surface-2 text-fg' : 'text-fg'
+                      } ${isSelected ? 'font-semibold text-brand-strong' : ''}`}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                      {isSelected && <Check className="size-4 shrink-0 text-brand" aria-hidden="true" />}
+                    </li>
+                  );
+                })}
+                {options.length === 0 && (
+                  <li className="px-3.5 py-2.5 text-sm text-muted">No options</li>
+                )}
+              </ul>
+            )}
+          </div>
+        );
+      }}
+    </Field>
+  );
+};
 
 export const Checkbox: React.FC<{ label: React.ReactNode; checked: boolean; onChange: (checked: boolean) => void; description?: string; error?: string; className?: string }> = ({
   label,

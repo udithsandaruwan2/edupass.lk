@@ -16,6 +16,7 @@ dist/
 build/
 out/
 target/
+backend/uploads/
 .venv/
 venv/
 __pycache__/

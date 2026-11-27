@@ -1,6 +1,6 @@
-export type Role = 'student' | 'organiser' | 'admin' | 'lecturer' | 'scanner';
+export type Role = 'student' | 'organiser' | 'admin' | 'lecturer' | 'scanner' | 'cashier';
 
-export type StaffRole = 'OWNER' | 'ADMIN' | 'TEACHER' | 'SCANNER' | string;
+export type StaffRole = 'OWNER' | 'ADMIN' | 'TEACHER' | 'MODERATOR' | 'CASHIER' | 'SCANNER' | string;
 
 export type SeminarMode = 'physical' | 'online' | 'hybrid';
 export type SeminarStatus = 'draft' | 'published' | 'cancelled';

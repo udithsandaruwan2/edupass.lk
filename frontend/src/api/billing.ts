@@ -9,14 +9,28 @@ export type ApiPlan = {
   maxBatches: number | null;
   maxStudents: number | null;
   maxStaff: number | null;
+  maxSeminarsPerMonth: number | null;
+  billingPeriod: 'MONTHLY' | 'YEARLY';
+  instituteEnabled: boolean;
+  seminarsEnabled: boolean;
   ticketCommissionPercent: number | null;
+  isPublic: boolean;
   active: boolean;
   sortOrder: number;
 };
 
+export type ApiPlanInput = Partial<
+  Omit<ApiPlan, 'id' | 'description'> & { description: string }
+>;
+
 export type ApiAdminSettings = {
   ticketCommissionPercent: number;
   payhereEnabled: boolean;
+  platformName: string;
+  supportEmail: string;
+  maxTicketsPerOrder: number;
+  requireOrganiserApproval: boolean;
+  maintenanceMode: boolean;
   updatedAt: string;
 };
 
@@ -48,13 +62,25 @@ export function listAdminPlans(token: string) {
   return apiRequest<ApiPlan[]>('/admin/plans', { method: 'GET', token });
 }
 
+export function createAdminPlan(token: string, body: ApiPlanInput & { code: string; name: string; priceLkr: number }) {
+  return apiRequest<ApiPlan>('/admin/plans', { method: 'POST', token, body });
+}
+
+export function updateAdminPlan(token: string, id: string, body: ApiPlanInput) {
+  return apiRequest<ApiPlan>(`/admin/plans/${id}`, { method: 'PATCH', token, body });
+}
+
+export function deleteAdminPlan(token: string, id: string) {
+  return apiRequest<{ ok: true }>(`/admin/plans/${id}`, { method: 'DELETE', token });
+}
+
 export function getAdminSettings(token: string) {
   return apiRequest<ApiAdminSettings>('/admin/settings', { method: 'GET', token });
 }
 
 export function updateAdminSettings(
   token: string,
-  body: { ticketCommissionPercent?: number; payhereEnabled?: boolean },
+  body: Partial<Omit<ApiAdminSettings, 'updatedAt'>>,
 ) {
   return apiRequest<ApiAdminSettings>('/admin/settings', {
     method: 'PUT',

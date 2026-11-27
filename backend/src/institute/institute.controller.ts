@@ -1,13 +1,19 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { EntitlementCode } from '@prisma/client';
+import { EntitlementCode, StaffRole } from '@prisma/client';
+import {
+  RequireStaffRoles,
+  StaffRoleGuard,
+} from '../common/guards/staff-role.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   CurrentUser,
@@ -22,6 +28,8 @@ import {
   CreateSessionDto,
   InviteStaffDto,
   MarkAttendanceDto,
+  UpdateInstituteSettingsDto,
+  UpdateSessionDto,
 } from './dto/institute.dto';
 import { InstituteService } from './institute.service';
 
@@ -31,43 +39,78 @@ import { InstituteService } from './institute.service';
 export class InstituteController {
   constructor(private readonly institute: InstituteService) {}
 
+  @Get('settings')
+  getSettings(@Query('organisationId') organisationId: string) {
+    return this.institute.getSettings(organisationId);
+  }
+
+  @Patch('settings')
+  @UseGuards(StaffRoleGuard)
+  @RequireStaffRoles(StaffRole.OWNER, StaffRole.ADMIN)
+  updateSettings(@Body() dto: UpdateInstituteSettingsDto) {
+    return this.institute.updateSettings(dto);
+  }
+
   @Get('staff')
   listStaff(@Query('organisationId') organisationId: string) {
     return this.institute.listStaff(organisationId);
   }
 
   @Post('staff')
+  @UseGuards(StaffRoleGuard)
+  @RequireStaffRoles(StaffRole.OWNER, StaffRole.ADMIN)
   inviteStaff(@Body() dto: InviteStaffDto) {
     return this.institute.inviteStaff(dto);
   }
 
   @Get('enrollments')
   listEnrollments(
+    @CurrentUser() user: AuthUser,
     @Query('organisationId') organisationId: string,
     @Query('batchId') batchId?: string,
   ) {
-    return this.institute.listEnrollments(organisationId, batchId);
+    return this.institute.listEnrollments(user, organisationId, batchId);
   }
 
   @Get('sessions')
   listSessions(
+    @CurrentUser() user: AuthUser,
     @Query('organisationId') organisationId: string,
     @Query('batchId') batchId?: string,
   ) {
-    return this.institute.listSessions(organisationId, batchId);
+    return this.institute.listSessions(user, organisationId, batchId);
   }
 
   @Post('sessions')
-  createSession(@Body() dto: CreateSessionDto) {
-    return this.institute.createSession(dto);
+  createSession(@CurrentUser() user: AuthUser, @Body() dto: CreateSessionDto) {
+    return this.institute.createSession(user, dto);
+  }
+
+  @Patch('sessions/:id')
+  updateSession(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateSessionDto,
+  ) {
+    return this.institute.updateSession(user, id, dto);
+  }
+
+  @Delete('sessions/:id')
+  deleteSession(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Query('organisationId') organisationId: string,
+  ) {
+    return this.institute.deleteSession(user, organisationId, id);
   }
 
   @Get('sessions/:id/attendance')
   getAttendance(
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Query('organisationId') organisationId: string,
   ) {
-    return this.institute.getSessionAttendance(id, organisationId);
+    return this.institute.getSessionAttendance(user, id, organisationId);
   }
 
   @Post('sessions/:id/attendance')
@@ -76,6 +119,6 @@ export class InstituteController {
     @CurrentUser() user: AuthUser,
     @Body() dto: MarkAttendanceDto,
   ) {
-    return this.institute.markAttendance(id, user.userId, dto);
+    return this.institute.markAttendance(id, user, dto);
   }
 }

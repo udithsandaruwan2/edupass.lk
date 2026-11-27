@@ -1,5 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, Pencil, Save, Star, Trash2, UserPlus } from 'lucide-react';
+import {
+  BadgePercent,
+  Bell,
+  ClipboardList,
+  ExternalLink,
+  FileBarChart,
+  FileText,
+  Gauge,
+  Pencil,
+  ReceiptText,
+  Save,
+  Star,
+  Tags,
+  Trash2,
+  TrendingUp,
+  User,
+  UserCog,
+  UserPlus,
+  Users,
+  UsersRound,
+  Warehouse,
+} from 'lucide-react';
 import {
   createOrganiserLecturer,
   deleteOrganiserLecturer,
@@ -10,13 +31,15 @@ import {
   getOrganisationBankAccount,
   upsertOrganisationBankAccount,
 } from '../../api/organisations';
+import { ProfileSection, ProfileShell } from '../../components/ProfileShell';
+import { SettingsHub, type SettingsLink } from '../../components/SettingsHub';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { ConfirmDialog, Modal } from '../../components/ui/Dialog';
 import { Input, Select, Textarea } from '../../components/ui/Field';
 import { Avatar, Badge, Card, CardHeader, Notice } from '../../components/ui/Primitives';
-import { useAuth } from '../../contexts/AuthContext';
+import { hasEntitlement, useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -24,9 +47,34 @@ import { usePersistentState } from '../../hooks/usePersistentState';
 import { PageHeader } from '../../layouts/DashboardLayout';
 import { AccountSettingsPage } from '../student/StudentAccount';
 import type { Lecturer, Organiser } from '../../types';
+import { formatDate } from '../../utils/date';
 import { makeId } from '../../utils/random';
 import { email, phone, required, runValidators } from '../../utils/validation';
 import { useOrganiser } from './useOrganiser';
+
+const ORGANISER_ACCOUNT_LINKS: SettingsLink[] = [
+  { to: '/organiser/profile', title: 'Organiser profile', description: 'Public page, staff snapshot, and about text', icon: User },
+  { to: '/organiser/notifications', title: 'Notifications', description: 'Booking and seminar alerts', icon: Bell },
+  { to: '/organiser/lecturers', title: 'Lecturers', description: 'Speakers linked to your seminars', icon: Users },
+];
+
+const ORGANISER_SALES_LINKS: SettingsLink[] = [
+  { to: '/organiser/tickets', title: 'Ticket types & pricing', description: 'Price tiers for each seminar', icon: Tags },
+  { to: '/organiser/availability', title: 'Ticket availability', description: 'Inventory and sold counts', icon: Warehouse },
+  { to: '/organiser/attendees', title: 'Attendees', description: 'Who is coming to each event', icon: UsersRound },
+  { to: '/organiser/revenue', title: 'Revenue analytics', description: 'Earnings by seminar', icon: TrendingUp },
+  { to: '/organiser/reports', title: 'Sales reports', description: 'Exportable booking reports', icon: FileBarChart },
+  { to: '/organiser/performance', title: 'Event performance', description: 'Fill rate and conversion', icon: Gauge },
+];
+
+const ORGANISER_INSTITUTE_LINKS: SettingsLink[] = [
+  { to: '/organiser/classes', title: 'Classes & LMS', description: 'Batches, modules, materials and sessions', icon: FileText },
+  { to: '/organiser/roster', title: 'Roster', description: 'Students enrolled in classes', icon: UsersRound },
+  { to: '/organiser/class-attendance', title: 'Class attendance', description: 'Mark class sessions', icon: ClipboardList },
+  { to: '/organiser/fees', title: 'Class fees', description: 'Tuition invoices and payments', icon: ReceiptText },
+  { to: '/organiser/staff', title: 'Staff', description: 'Cashiers, scanners, lecturers', icon: UserCog },
+  { to: '/organiser/plan', title: 'Plan & usage', description: 'Subscription and quotas', icon: BadgePercent },
+];
 
 const EMPTY_LECTURER = { name: '', title: '', subjects: '', email: '', bio: '' };
 
@@ -171,7 +219,7 @@ export const LecturerManagementPage: React.FC = () => {
 
 export const OrganiserProfileSettingsPage: React.FC = () => {
   useDocumentTitle('Organiser profile');
-  const { organiser } = useOrganiser();
+  const { organiser, seminars, lecturers } = useOrganiser();
   const { patch } = useData();
   const toast = useToast();
   const [v, setV] = useState({ name: organiser?.name ?? '', type: organiser?.type ?? 'Institute', city: organiser?.city ?? '', about: organiser?.about ?? '', email: organiser?.email ?? '', phone: organiser?.phone ?? '' });
@@ -186,33 +234,93 @@ export const OrganiserProfileSettingsPage: React.FC = () => {
     patch('organisers', organiser.id, { ...v, type: v.type as Organiser['type'] });
     toast('Organiser profile saved');
   };
+  const recentSeminars = seminars.slice(0, 8);
   return (
-    <>
-      <PageHeader
-        title="Organiser profile"
-        description="This information appears on your public organiser page."
-        actions={organiser.status === 'active' && <Button to={`/organisers/${organiser.slug}`} variant="secondary"><ExternalLink className="size-4" aria-hidden="true" />View public page</Button>}
-      />
-      {!organiser.verified && <Notice tone="warning" className="mb-6">Your profile is awaiting admin review and is not public yet.</Notice>}
-      <Card>
-        <CardHeader title="Public details" actions={<StatusBadge status={organiser.status === 'pending' ? 'pending' : organiser.status} />} />
-        <form onSubmit={save} noValidate className="grid gap-4 p-5 sm:grid-cols-2">
+    <ProfileShell
+      name={v.name || organiser.name}
+      subtitle={organiser.slug}
+      avatarName={v.name || organiser.name}
+      badge={<StatusBadge status={organiser.status === 'pending' ? 'pending' : organiser.status} />}
+      meta={[
+        { label: 'Type', value: v.type },
+        { label: 'Status', value: organiser.status },
+        { label: 'City', value: v.city || '—' },
+        { label: 'Joined', value: organiser.joinedAt ? formatDate(organiser.joinedAt) : '—' },
+      ]}
+      actions={
+        <>
+          {organiser.status === 'active' && (
+            <Button to={`/organisers/${organiser.slug}`} variant="secondary" size="sm">
+              <ExternalLink className="size-4" aria-hidden="true" /> Public page
+            </Button>
+          )}
+          <Button to="/organiser/calendar" variant="secondary" size="sm">Calendar</Button>
+          <Button to="/organiser/seminars" variant="secondary" size="sm">Seminars</Button>
+          <Button to="/organiser/settings" variant="ghost" size="sm">Settings</Button>
+        </>
+      }
+    >
+      {!organiser.verified && (
+        <Notice tone="warning">Your profile is awaiting admin review and is not public yet.</Notice>
+      )}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <ProfileSection title={`Staff (${lecturers.length})`}>
+          <ul className="divide-y divide-line rounded-md border border-line">
+            {lecturers.length === 0 && <li className="p-3 text-sm text-muted">No lecturers yet.</li>}
+            {lecturers.slice(0, 6).map((l) => (
+              <li key={l.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                <span className="min-w-0 truncate">
+                  <span className="font-medium text-fg">{l.name}</span>
+                  {l.title && <span className="text-muted"> · {l.title}</span>}
+                </span>
+                <span className="shrink-0 text-xs uppercase tracking-wide text-muted">{l.status}</span>
+              </li>
+            ))}
+          </ul>
+          {lecturers.length > 0 && (
+            <div className="mt-3">
+              <Button to="/organiser/lecturers" variant="ghost" size="sm">Manage staff</Button>
+            </div>
+          )}
+        </ProfileSection>
+        <ProfileSection title="Seminars">
+          <ul className="divide-y divide-line rounded-md border border-line">
+            {recentSeminars.length === 0 && <li className="p-3 text-sm text-muted">No seminars.</li>}
+            {recentSeminars.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                <span className="min-w-0 truncate font-medium text-fg">{s.title}</span>
+                <StatusBadge status={s.status === 'published' ? 'published' : 'draft'} />
+              </li>
+            ))}
+          </ul>
+          {seminars.length > 0 && (
+            <div className="mt-3">
+              <Button to="/organiser/seminars" variant="ghost" size="sm">All seminars</Button>
+            </div>
+          )}
+        </ProfileSection>
+      </div>
+      <ProfileSection title="Public details" description="Shown on your public organiser page.">
+        <form onSubmit={save} noValidate className="grid gap-4 sm:grid-cols-2">
           <Input label="Organisation name" required value={v.name} onValueChange={set('name')} error={errors.name} className="sm:col-span-2" />
           <Select label="Type" value={v.type} onValueChange={set('type')} options={['Institute', 'Independent lecturer', 'School society'].map((x) => ({ value: x, label: x }))} />
           <Input label="City" required value={v.city} onValueChange={set('city')} error={errors.city} />
           <Textarea label="About" value={v.about} onValueChange={set('about')} rows={4} className="sm:col-span-2" />
           <Input label="Public email" required type="email" value={v.email} onValueChange={set('email')} error={errors.email} />
           <Input label="Phone" type="tel" value={v.phone} onValueChange={set('phone')} error={errors.phone} />
-          <div className="flex justify-end sm:col-span-2"><Button type="submit"><Save className="size-4" aria-hidden="true" />Save profile</Button></div>
+          <div className="flex justify-end sm:col-span-2">
+            <Button type="submit"><Save className="size-4" aria-hidden="true" />Save profile</Button>
+          </div>
         </form>
-      </Card>
-    </>
+      </ProfileSection>
+    </ProfileShell>
   );
 };
 
 export const OrganiserSettingsPage: React.FC = () => {
   const toast = useToast();
   const { user, usingMocks } = useAuth();
+  const showInstitute = user?.entitlements ? hasEntitlement(user, 'INSTITUTE') : usingMocks;
   const [payout, setPayout] = usePersistentState('edupass-payout-draft', () => ({ bank: '', branch: '', account: '', holder: '' }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -270,7 +378,28 @@ export const OrganiserSettingsPage: React.FC = () => {
   };
   return (
     <>
-      <AccountSettingsPage role="organiser" />
+      <PageHeader
+        title="Settings"
+        description="Organisation account, sales tools, and payouts. Seminars, bookings, and check-in stay in the sidebar."
+      />
+      <SettingsHub
+        links={ORGANISER_ACCOUNT_LINKS}
+        title="Account"
+        description="How your organisation appears and who teaches."
+      />
+      <SettingsHub
+        links={ORGANISER_SALES_LINKS}
+        title="Sales & reporting"
+        description="Pricing, attendees, and performance after you publish."
+      />
+      {showInstitute && (
+        <SettingsHub
+          links={ORGANISER_INSTITUTE_LINKS}
+          title="Institute"
+          description="Classes, roster, fees, and staff for campus plans."
+        />
+      )}
+      <AccountSettingsPage role="organiser" embed />
       <Card className="mt-6">
         <CardHeader
           title="Payout account"

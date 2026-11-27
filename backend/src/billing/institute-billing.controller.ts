@@ -6,7 +6,15 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { EntitlementCode } from '@prisma/client';
+import { EntitlementCode, StaffRole } from '@prisma/client';
+import {
+  CurrentUser,
+  type AuthUser,
+} from '../common/decorators/current-user.decorator';
+import {
+  RequireStaffRoles,
+  StaffRoleGuard,
+} from '../common/guards/staff-role.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   EntitlementGuard,
@@ -48,17 +56,27 @@ export class InstituteBillingController {
   }
 
   @Get('batches')
-  listBatches(@Query('organisationId') organisationId: string) {
-    return this.billing.listBatches(organisationId);
+  listBatches(
+    @CurrentUser() user: AuthUser,
+    @Query('organisationId') organisationId: string,
+  ) {
+    return this.billing.listBatches(user, organisationId);
   }
 
   @Post('batches')
-  createBatch(@Body() dto: CreateBatchDto) {
-    return this.billing.createBatch(dto);
+  @UseGuards(StaffRoleGuard)
+  @RequireStaffRoles(StaffRole.OWNER, StaffRole.ADMIN, StaffRole.TEACHER)
+  createBatch(@CurrentUser() user: AuthUser, @Body() dto: CreateBatchDto) {
+    return this.billing.createBatch(user, dto);
   }
 
   @Post('enrollments')
-  createEnrollment(@Body() dto: CreateEnrollmentDto) {
-    return this.billing.createEnrollment(dto);
+  @UseGuards(StaffRoleGuard)
+  @RequireStaffRoles(StaffRole.OWNER, StaffRole.ADMIN)
+  createEnrollment(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateEnrollmentDto,
+  ) {
+    return this.billing.createEnrollment(user, dto);
   }
 }

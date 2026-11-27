@@ -17,6 +17,7 @@ import {
   SubscriptionStatus,
 } from '@prisma/client';
 import { MailService } from '../mail/mail.service';
+import { PlatformSettingsService } from '../prisma/platform-settings.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   ChangePasswordDto,
@@ -51,7 +52,14 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly mail: MailService,
+    private readonly settings: PlatformSettingsService,
   ) {}
+
+  /** New organisers start PENDING when admin requires approval. */
+  private async newOrganisationStatus() {
+    const { requireOrganiserApproval } = await this.settings.get();
+    return requireOrganiserApproval ? OrgStatus.PENDING : OrgStatus.ACTIVE;
+  }
 
   async registerStudent(dto: RegisterStudentDto) {
     await this.ensureUniqueEmail(dto.email);
@@ -77,6 +85,7 @@ export class AuthService {
   async registerInstitution(dto: RegisterInstitutionDto) {
     await this.ensureUniqueEmail(dto.email);
     const passwordHash = await bcrypt.hash(dto.password, 10);
+    const orgStatus = await this.newOrganisationStatus();
     const freePlan = await this.prisma.subscriptionPlan.findUnique({
       where: { code: 'free' },
     });
@@ -99,7 +108,7 @@ export class AuthService {
           name: dto.organisationName,
           slug,
           type: OrgType.INSTITUTE,
-          status: OrgStatus.ACTIVE,
+          status: orgStatus,
           entitlements: {
             create: [
               { code: EntitlementCode.SEMINARS, status: EntitlementStatus.ACTIVE },
@@ -127,6 +136,7 @@ export class AuthService {
   async registerLecturer(dto: RegisterLecturerDto) {
     await this.ensureUniqueEmail(dto.email);
     const passwordHash = await bcrypt.hash(dto.password, 10);
+    const orgStatus = await this.newOrganisationStatus();
     const orgName = dto.organisationName?.trim() || `${dto.name} Seminars`;
     const slug = await this.uniqueSlug(orgName);
 
@@ -144,7 +154,7 @@ export class AuthService {
           name: orgName,
           slug,
           type: OrgType.INDIVIDUAL_LECTURER,
-          status: OrgStatus.ACTIVE,
+          status: orgStatus,
           entitlements: {
             create: [
               { code: EntitlementCode.SEMINARS, status: EntitlementStatus.ACTIVE },
@@ -172,6 +182,11 @@ export class AuthService {
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) {
       throw new UnauthorizedException('Invalid credentials');
+    }
+    if (user.suspendedAt) {
+      throw new UnauthorizedException(
+        'This account is suspended. Contact support.',
+      );
     }
     return this.issueTokens(user.id, user.email, user.isPlatformAdmin);
   }

@@ -43,35 +43,43 @@ export function useAdminUsers() {
   useEffect(() => {
     reload();
   }, [reload]);
-  return { usingMocks, loading, rows, reload };
+  return { usingMocks, loading, rows, reload, token, enabled };
 }
 
 export function useAdminOrganisations() {
   const { enabled, token, usingMocks } = useAdminToken();
   const [rows, setRows] = useState<ApiAdminOrg[]>([]);
   const [loading, setLoading] = useState(enabled);
-  useEffect(() => {
+  const reload = useCallback(() => {
     if (!enabled) return;
+    setLoading(true);
     void listAdminOrganisations(token)
       .then(setRows)
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
   }, [enabled, token]);
-  return { usingMocks, loading, rows };
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  return { usingMocks, loading, rows, reload, token, enabled };
 }
 
 export function useAdminSeminars() {
   const { enabled, token, usingMocks } = useAdminToken();
   const [rows, setRows] = useState<ApiAdminSeminar[]>([]);
   const [loading, setLoading] = useState(enabled);
-  useEffect(() => {
+  const reload = useCallback(() => {
     if (!enabled) return;
+    setLoading(true);
     void listAdminSeminars(token)
       .then(setRows)
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
   }, [enabled, token]);
-  return { usingMocks, loading, rows };
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  return { usingMocks, loading, rows, reload, token, enabled };
 }
 
 export function useAdminCategories() {
@@ -96,28 +104,36 @@ export function useAdminOrders() {
   const { enabled, token, usingMocks } = useAdminToken();
   const [rows, setRows] = useState<ApiAdminOrder[]>([]);
   const [loading, setLoading] = useState(enabled);
-  useEffect(() => {
+  const reload = useCallback(() => {
     if (!enabled) return;
+    setLoading(true);
     void listAdminOrders(token)
       .then(setRows)
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
   }, [enabled, token]);
-  return { usingMocks, loading, rows };
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  return { usingMocks, loading, rows, reload, token, enabled };
 }
 
 export function useAdminTickets() {
   const { enabled, token, usingMocks } = useAdminToken();
   const [rows, setRows] = useState<ApiAdminTicket[]>([]);
   const [loading, setLoading] = useState(enabled);
-  useEffect(() => {
+  const reload = useCallback(() => {
     if (!enabled) return;
+    setLoading(true);
     void listAdminTickets(token)
       .then(setRows)
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
   }, [enabled, token]);
-  return { usingMocks, loading, rows };
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  return { usingMocks, loading, rows, reload, token, enabled };
 }
 
 export function useAdminRefunds() {

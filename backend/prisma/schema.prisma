@@ -42,6 +42,8 @@ enum StaffRole {
   TEACHER
   CASHIER
   SCANNER
+  /** Teaching assistant: grades + moderates assigned batches, cannot author content. */
+  MODERATOR
 }
 
 enum SubscriptionStatus {
@@ -63,11 +65,15 @@ model User {
   name            String
   globalRole      GlobalRole      @default(STUDENT)
   isPlatformAdmin Boolean         @default(false)
+  suspendedAt     DateTime?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   student         StudentProfile?
   memberships     StaffMembership[]
   orders          Order[]
+  tickets         Ticket[]
+  calendarEvents  CalendarEvent[]
+  calendarFeed    CalendarFeedToken?
 }
 
 model StudentProfile {
@@ -88,6 +94,8 @@ model Organisation {
   slug          String                     @unique
   type          OrgType
   status        OrgStatus                  @default(ACTIVE)
+  /** When true, students with open tuition balance cannot open LMS for this org. */
+  blockLmsWhenTuitionOverdue Boolean       @default(false)
   createdAt     DateTime                   @default(now())
   updatedAt     DateTime                   @updatedAt
   memberships       StaffMembership[]
@@ -110,6 +118,24 @@ model Organisation {
   tuitionPayments   TuitionPayment[]
   courseModules     CourseModule[]
   venueLayouts      VenueLayout[]
+  counterSales      CounterSale[]
+  counterAuditEvents CounterAuditEvent[]
+}
+
+/** Immutable money-event trail for counter desk (FEAT-041). */
+model CounterAuditEvent {
+  id             String       @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  actorUserId    String
+  action         String
+  saleId         String?
+  receiptNumber  String?
+  payload        Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([organisationId, createdAt])
+  @@index([saleId])
 }
 
 model OrganisationEntitlement {
@@ -179,6 +205,11 @@ model PlatformSettings {
   id                       String   @id @default("default")
   ticketCommissionPercent  Decimal  @default(5.00) @db.Decimal(5, 2)
   payhereEnabled           Boolean  @default(false)
+  platformName             String   @default("EduPass")
+  supportEmail             String   @default("support@edupass.lk")
+  maxTicketsPerOrder       Int      @default(10)
+  requireOrganiserApproval Boolean  @default(false)
+  maintenanceMode          Boolean  @default(false)
   updatedAt                DateTime @updatedAt
 }
 
@@ -222,11 +253,18 @@ model Batch {
   organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   name           String
   programme      String?
+  description    String?  @db.Text
+  /** Students self-enrol with this code (unique, case-insensitive upper). */
+  joinCode       String?  @unique
+  archivedAt     DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   enrollments    InstituteEnrollment[]
   sessions       ClassSession[]
   courseModules  CourseModule[]
+  staff          BatchStaff[]
+  announcements  BatchAnnouncement[]
+  threads        DiscussionThread[]
 
   @@index([organisationId])
 }
@@ -261,6 +299,10 @@ model ClassSession {
   startsAt       DateTime
   endsAt         DateTime?
   notes          String?
+  /** Live class join link (Meet/Zoom/etc.) */
+  joinUrl        String?
+  /** Recording URL after the session */
+  recordingUrl   String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   attendance     AttendanceRecord[]
@@ -362,6 +404,66 @@ model TuitionPayment {
 
   @@index([organisationId, status])
   @@index([invoiceId])
+}
+
+/** Front-desk receipt header (FEAT-031). Points at tuition payments / orders; not a second ledger. */
+enum CounterSaleStatus {
+  COMPLETED
+  PENDING
+  VOID
+}
+
+enum CounterTender {
+  CASH
+  BANK_SLIP
+}
+
+enum CounterLineKind {
+  TUITION
+  SEMINAR_TICKET
+}
+
+model CounterSale {
+  id               String            @id @default(cuid())
+  organisationId   String
+  organisation     Organisation      @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  receiptNumber    String
+  studentUserId    String
+  cashierUserId    String
+  status           CounterSaleStatus @default(COMPLETED)
+  tender           CounterTender
+  totalLkr         Int
+  paidLkr          Int
+  clientSaleId     String
+  slipReference    String?
+  note             String?
+  voidedAt         DateTime?
+  voidReason       String?
+  voidedByUserId   String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  lines            CounterSaleLine[]
+
+  @@unique([organisationId, receiptNumber])
+  @@unique([organisationId, clientSaleId])
+  @@index([organisationId, createdAt])
+  @@index([studentUserId])
+  @@index([cashierUserId])
+}
+
+model CounterSaleLine {
+  id           String          @id @default(cuid())
+  saleId       String
+  sale         CounterSale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  kind         CounterLineKind
+  /** TuitionInvoice id or TicketType id */
+  refId        String
+  description  String
+  qty          Int             @default(1)
+  unitPriceLkr Int
+  amountLkr    Int
+
+  @@index([saleId])
 }
 
 model BankAccount {
@@ -495,6 +597,8 @@ enum CommerceOrderStatus {
 enum CommercePaymentMethod {
   BANK_TRANSFER
   CARD
+  /** Walk-up counter cash (CounterSale tender CASH). */
+  CASH
 }
 
 enum SlipStatus {
@@ -521,6 +625,11 @@ enum RefundStatus {
   REJECTED
 }
 
+enum OrderSource {
+  CHECKOUT
+  ADMIN_COMP
+}
+
 model Order {
   id                        String                @id @default(cuid())
   studentUserId             String
@@ -529,6 +638,9 @@ model Order {
   organisation              Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   status                    CommerceOrderStatus   @default(AWAITING_SLIP)
   paymentMethod             CommercePaymentMethod @default(BANK_TRANSFER)
+  source                    OrderSource           @default(CHECKOUT)
+  adminNote                 String?
+  createdByAdminUserId      String?
   buyerName                 String
   buyerEmail                String
   buyerPhone                String
@@ -546,6 +658,7 @@ model Order {
 
   @@index([studentUserId])
   @@index([organisationId, status])
+  @@index([source])
 }
 
 model OrderLine {
@@ -593,6 +706,7 @@ model Ticket {
   orderLineId    String
   orderLine      OrderLine       @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
   studentUserId  String
+  student        User            @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
   seminarId      String
   seminar        Seminar         @relation(fields: [seminarId], references: [id])
   ticketTypeId   String
@@ -712,12 +826,21 @@ model CourseModule {
   title          String
   description    String?
   sortOrder      Int          @default(0)
+  /** Draft modules are invisible to students. */
+  published      Boolean      @default(true)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   materials      Material[]
   assignments    Assignment[]
+  quizzes        Quiz[]
 
   @@index([organisationId, batchId])
+}
+
+enum MaterialKind {
+  LINK
+  DOCUMENT
+  RECORDING
 }
 
 model Material {
@@ -725,11 +848,14 @@ model Material {
   moduleId  String
   module    CourseModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   title     String
+  kind      MaterialKind @default(LINK)
   url       String?
   body      String?      @db.Text
   filePath  String?
+  sortOrder Int          @default(0)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+  progress  MaterialProgress[]
 }
 
 model Assignment {
@@ -760,6 +886,125 @@ model Submission {
 
   @@unique([assignmentId, studentUserId])
   @@index([studentUserId])
+}
+
+enum BatchStaffRole {
+  LECTURER
+  MODERATOR
+}
+
+/** Which staff teach / moderate a batch (OWNER/ADMIN see every batch). */
+model BatchStaff {
+  id             String         @id @default(cuid())
+  organisationId String
+  batchId        String
+  batch          Batch          @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  userId         String
+  role           BatchStaffRole
+  createdAt      DateTime       @default(now())
+
+  @@unique([batchId, userId])
+  @@index([userId])
+  @@index([organisationId])
+}
+
+model MaterialProgress {
+  id            String   @id @default(cuid())
+  materialId    String
+  material      Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  studentUserId String
+  completedAt   DateTime @default(now())
+
+  @@unique([materialId, studentUserId])
+  @@index([studentUserId])
+}
+
+model BatchAnnouncement {
+  id             String   @id @default(cuid())
+  organisationId String
+  batchId        String
+  batch          Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  authorUserId   String
+  title          String
+  body           String   @db.Text
+  pinned         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([batchId, createdAt])
+}
+
+model DiscussionThread {
+  id             String   @id @default(cuid())
+  organisationId String
+  batchId        String
+  batch          Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  authorUserId   String
+  title          String
+  body           String   @db.Text
+  pinned         Boolean  @default(false)
+  locked         Boolean  @default(false)
+  hidden         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  posts          DiscussionPost[]
+
+  @@index([batchId, createdAt])
+}
+
+model DiscussionPost {
+  id           String           @id @default(cuid())
+  threadId     String
+  thread       DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorUserId String
+  body         String           @db.Text
+  hidden       Boolean          @default(false)
+  isAnswer     Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+
+  @@index([threadId, createdAt])
+}
+
+/** Auto-graded multiple-choice quiz inside a module. */
+model Quiz {
+  id           String         @id @default(cuid())
+  moduleId     String
+  module       CourseModule   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?        @db.Text
+  timeLimitMin Int?
+  maxAttempts  Int            @default(1)
+  published    Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  questions    QuizQuestion[]
+  attempts     QuizAttempt[]
+}
+
+model QuizQuestion {
+  id           String   @id @default(cuid())
+  quizId       String
+  quiz         Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  prompt       String   @db.Text
+  options      String[]
+  correctIndex Int
+  points       Int      @default(1)
+  sortOrder    Int      @default(0)
+}
+
+model QuizAttempt {
+  id            String   @id @default(cuid())
+  quizId        String
+  quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  studentUserId String
+  /** Selected option index per question id. */
+  answers       Json
+  score         Int
+  maxScore      Int
+  startedAt     DateTime @default(now())
+  submittedAt   DateTime @default(now())
+
+  @@index([quizId, studentUserId])
 }
 
 model VenueLayout {
@@ -803,4 +1048,31 @@ model SeatHold {
   @@index([seatId, status])
   @@index([orderId])
   @@index([expiresAt])
+}
+
+/** User-owned personal calendar entry (system events are projected, not stored). */
+model CalendarEvent {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?  @db.Text
+  startsAt    DateTime
+  endsAt      DateTime?
+  allDay      Boolean  @default(false)
+  color       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, startsAt])
+}
+
+/** Secret token for public ICS subscribe URL. */
+model CalendarFeedToken {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

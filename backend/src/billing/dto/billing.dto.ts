@@ -4,7 +4,9 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  IsEmail,
   IsString,
+  Max,
   Min,
   MinLength,
 } from 'class-validator';
@@ -33,18 +35,22 @@ export class UpsertPlanDto {
 
   @IsOptional()
   @IsInt()
+  @Min(0)
   maxBatches?: number | null;
 
   @IsOptional()
   @IsInt()
+  @Min(0)
   maxStudents?: number | null;
 
   @IsOptional()
   @IsInt()
+  @Min(0)
   maxStaff?: number | null;
 
   @IsOptional()
   @IsInt()
+  @Min(0)
   maxSeminarsPerMonth?: number | null;
 
   @IsOptional()
@@ -57,6 +63,80 @@ export class UpsertPlanDto {
 
   @IsOptional()
   @IsNumber()
+  @Min(0)
+  @Max(100)
+  ticketCommissionPercent?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isPublic?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  sortOrder?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+/** PATCH body: every field optional (UpsertPlanDto requires code/name/price). */
+export class UpdatePlanDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  code?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  priceLkr?: number;
+
+  @IsOptional()
+  @IsEnum(BillingPeriod)
+  billingPeriod?: BillingPeriod;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  maxBatches?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  maxStudents?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  maxStaff?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  maxSeminarsPerMonth?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  instituteEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  seminarsEnabled?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
   ticketCommissionPercent?: number | null;
 
   @IsOptional()
@@ -81,6 +161,29 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsBoolean()
   payhereEnabled?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  platformName?: string;
+
+  @IsOptional()
+  @IsEmail()
+  supportEmail?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  maxTicketsPerOrder?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  requireOrganiserApproval?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  maintenanceMode?: boolean;
 }
 
 export class AssignSubscriptionDto {
@@ -90,6 +193,11 @@ export class AssignSubscriptionDto {
   @IsOptional()
   @IsEnum(SubscriptionStatus)
   status?: SubscriptionStatus;
+}
+
+export class PatchUserDto {
+  @IsBoolean()
+  suspended!: boolean;
 }
 
 export class PatchOrganisationDto {
@@ -129,6 +237,14 @@ export class CreateBatchDto {
   @IsString()
   @MinLength(1)
   name!: string;
+
+  @IsOptional()
+  @IsString()
+  programme?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
 }
 
 export class CreateEnrollmentDto {

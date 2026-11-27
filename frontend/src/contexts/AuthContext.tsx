@@ -47,6 +47,7 @@ export const ROLE_HOME: Record<Role, string> = {
   admin: '/admin',
   lecturer: '/lecturer',
   scanner: '/organiser/check-in',
+  cashier: '/cashier',
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -55,11 +56,14 @@ export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Admin',
   lecturer: 'Lecturer',
   scanner: 'Scanner',
+  cashier: 'Cashier',
 };
 
 function staffRoleToUi(role: string): Role {
   if (role === 'SCANNER') return 'scanner';
-  if (role === 'TEACHER') return 'lecturer';
+  if (role === 'CASHIER') return 'cashier';
+  // Teachers and moderators (TAs) share the teaching workspace; per-course role gates actions.
+  if (role === 'TEACHER' || role === 'MODERATOR') return 'lecturer';
   return 'organiser';
 }
 

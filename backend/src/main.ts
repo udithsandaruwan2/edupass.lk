@@ -4,7 +4,11 @@ import {
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { Logger, ValidationPipe } from '@nestjs/common';
+import { join } from 'path';
+import multipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
 import { AppModule } from './app.module';
+import { LMS_UPLOAD_MAX_BYTES } from './lms/storage.service';
 import { findAvailablePort } from './utils/find-available-port';
 
 async function bootstrap() {
@@ -12,6 +16,16 @@ async function bootstrap() {
     AppModule,
     new FastifyAdapter({ logger: true }),
   );
+
+  const fastify = app.getHttpAdapter().getInstance();
+  await fastify.register(multipart, {
+    limits: { fileSize: LMS_UPLOAD_MAX_BYTES },
+  });
+  await fastify.register(fastifyStatic, {
+    root: join(process.cwd(), 'uploads'),
+    prefix: '/uploads/',
+    decorateReply: false,
+  });
 
   app.setGlobalPrefix('api');
   app.useGlobalPipes(

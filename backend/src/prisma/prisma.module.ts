@@ -1,9 +1,10 @@
 import { Global, Module } from '@nestjs/common';
+import { PlatformSettingsService } from './platform-settings.service';
 import { PrismaService } from './prisma.service';
 
 @Global()
 @Module({
-  providers: [PrismaService],
-  exports: [PrismaService],
+  providers: [PrismaService, PlatformSettingsService],
+  exports: [PrismaService, PlatformSettingsService],
 })
 export class PrismaModule {}

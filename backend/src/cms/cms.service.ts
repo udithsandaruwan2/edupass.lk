@@ -1,9 +1,23 @@
 import { Injectable } from '@nestjs/common';
+import { PlatformSettingsService } from '../prisma/platform-settings.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class CmsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: PlatformSettingsService,
+  ) {}
+
+  async publicSettings() {
+    const s = await this.settings.get();
+    return {
+      platformName: s.platformName,
+      supportEmail: s.supportEmail,
+      maxTicketsPerOrder: s.maxTicketsPerOrder,
+      maintenanceMode: s.maintenanceMode,
+    };
+  }
 
   listBanners() {
     return this.prisma.banner

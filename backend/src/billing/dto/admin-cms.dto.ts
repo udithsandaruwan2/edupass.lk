@@ -97,3 +97,35 @@ export class AdminReviewRefundDto {
   @IsIn(['approve', 'reject'])
   action!: 'approve' | 'reject';
 }
+
+export class PatchAdminSeminarDto {
+  @IsOptional()
+  @IsIn(['DRAFT', 'PUBLISHED', 'CANCELLED'])
+  status?: 'DRAFT' | 'PUBLISHED' | 'CANCELLED';
+
+  @IsOptional()
+  @IsBoolean()
+  featured?: boolean;
+}
+
+export class AdminCompTicketDto {
+  @IsString()
+  @MinLength(1)
+  studentUserId!: string;
+
+  @IsString()
+  @MinLength(1)
+  seminarId!: string;
+
+  @IsString()
+  @MinLength(1)
+  ticketTypeId!: string;
+
+  @IsOptional()
+  @IsString()
+  holderName?: string;
+
+  @IsOptional()
+  @IsString()
+  note?: string;
+}

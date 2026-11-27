@@ -5,6 +5,7 @@ export type ApiBatch = {
   organisationId: string;
   name: string;
   programme?: string | null;
+  description?: string | null;
   createdAt?: string;
 };
 
@@ -25,6 +26,8 @@ export type ApiSession = {
   startsAt: string;
   endsAt: string | null;
   notes: string | null;
+  joinUrl?: string | null;
+  recordingUrl?: string | null;
 };
 
 export type ApiRollRow = {
@@ -44,7 +47,7 @@ export function listBatches(token: string, organisationId: string) {
 
 export function createBatch(
   token: string,
-  body: { organisationId: string; name: string },
+  body: { organisationId: string; name: string; programme?: string; description?: string },
 ) {
   return apiRequest<ApiBatch>('/institute/batches', { method: 'POST', token, body });
 }
@@ -90,6 +93,8 @@ export function createSession(
     title: string;
     startsAt: string;
     notes?: string;
+    joinUrl?: string;
+    recordingUrl?: string;
   },
 ) {
   return apiRequest<ApiSession>('/institute/sessions', {
@@ -97,6 +102,33 @@ export function createSession(
     token,
     body,
   });
+}
+
+export function updateSession(
+  token: string,
+  sessionId: string,
+  body: {
+    organisationId: string;
+    title?: string;
+    startsAt?: string;
+    endsAt?: string;
+    notes?: string;
+    joinUrl?: string;
+    recordingUrl?: string;
+  },
+) {
+  return apiRequest<ApiSession>(`/institute/sessions/${sessionId}`, {
+    method: 'PATCH',
+    token,
+    body,
+  });
+}
+
+export function deleteSession(token: string, organisationId: string, sessionId: string) {
+  return apiRequest<{ ok: true }>(
+    `/institute/sessions/${sessionId}?organisationId=${encodeURIComponent(organisationId)}`,
+    { method: 'DELETE', token },
+  );
 }
 
 export function getSessionAttendance(
@@ -146,4 +178,28 @@ export function inviteStaff(
   body: { organisationId: string; email: string; role?: string },
 ) {
   return apiRequest('/institute/staff', { method: 'POST', token, body });
+}
+
+export type ApiInstituteSettings = {
+  id: string;
+  name: string;
+  blockLmsWhenTuitionOverdue: boolean;
+};
+
+export function getInstituteSettings(token: string, organisationId: string) {
+  return apiRequest<ApiInstituteSettings>(
+    `/institute/settings?organisationId=${encodeURIComponent(organisationId)}`,
+    { method: 'GET', token },
+  );
+}
+
+export function updateInstituteSettings(
+  token: string,
+  body: { organisationId: string; blockLmsWhenTuitionOverdue?: boolean },
+) {
+  return apiRequest<ApiInstituteSettings>('/institute/settings', {
+    method: 'PATCH',
+    token,
+    body,
+  });
 }

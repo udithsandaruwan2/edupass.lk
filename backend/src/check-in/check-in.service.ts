@@ -190,6 +190,7 @@ export class CheckInService {
           ],
         },
       },
+      include: { order: { select: { source: true } } },
       orderBy: [{ status: 'asc' }, { holderName: 'asc' }],
     });
 
@@ -206,7 +207,10 @@ export class CheckInService {
         checkedIn,
         remaining: valid,
       },
-      tickets: tickets.map((t) => this.mapTicket(t)),
+      tickets: tickets.map((t) => ({
+        ...this.mapTicket(t),
+        source: t.order.source,
+      })),
     };
   }
 

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, ClipboardList } from 'lucide-react';
+import { ClipboardList } from 'lucide-react';
 import {
-  createBatch,
   createEnrollment,
   createSession,
   getSessionAttendance,
@@ -39,85 +38,6 @@ function useInstituteOrg() {
     apiReady: !usingMocks && Boolean(user?.accessToken && user.organisationId && entitled),
   };
 }
-
-export const InstituteClassesPage: React.FC = () => {
-  useDocumentTitle('Classes');
-  const { apiReady, orgId, token, usingMocks, entitled } = useInstituteOrg();
-  const toast = useToast();
-  const [batches, setBatches] = useState<ApiBatch[]>([]);
-  const [name, setName] = useState('');
-
-  const refresh = () => {
-    if (!apiReady || !token || !orgId) return;
-    void listBatches(token, orgId).then(setBatches).catch(() => setBatches([]));
-  };
-
-  useEffect(() => {
-    refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiReady, token, orgId]);
-
-  if (usingMocks) {
-    return (
-      <>
-        <PageHeader title="Classes" />
-        <Notice>Turn off mocks and sign in as an institution to manage batches.</Notice>
-      </>
-    );
-  }
-  if (!entitled) {
-    return (
-      <>
-        <PageHeader title="Classes" />
-        <Notice tone="warning">This organisation does not have Institute entitlement.</Notice>
-      </>
-    );
-  }
-
-  const create = async () => {
-    if (!token || !orgId || name.trim().length < 2) return;
-    try {
-      await createBatch(token, { organisationId: orgId, name: name.trim() });
-      setName('');
-      toast('Batch created', { tone: 'success' });
-      refresh();
-    } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Could not create batch', { tone: 'error' });
-    }
-  };
-
-  return (
-    <>
-      <PageHeader title="Classes / batches" description="Plan limits apply when creating batches." />
-      <Card className="mb-6 p-5">
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Input label="Batch name" value={name} onValueChange={setName} className="flex-1" placeholder="A/L Physics 2026" />
-          <Button className="sm:self-end" onClick={() => void create()} disabled={name.trim().length < 2}>
-            Create batch
-          </Button>
-        </div>
-      </Card>
-      {batches.length === 0 ? (
-        <EmptyState
-          icon={<BookOpen className="size-5" aria-hidden="true" />}
-          title="No batches yet"
-          description="Create your first class batch above."
-        />
-      ) : (
-        <ul className="space-y-2">
-          {batches.map((b) => (
-            <li key={b.id}>
-              <Card className="px-5 py-4">
-                <p className="font-semibold text-fg">{b.name}</p>
-                <p className="text-xs text-muted">{b.id}</p>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-};
 
 export const InstituteRosterPage: React.FC = () => {
   useDocumentTitle('Roster');
@@ -261,6 +181,7 @@ export const InstituteStaffPage: React.FC = () => {
           onValueChange={setRole}
           options={[
             { value: 'TEACHER', label: 'Teacher' },
+            { value: 'MODERATOR', label: 'Moderator (TA)' },
             { value: 'SCANNER', label: 'Scanner' },
             { value: 'ADMIN', label: 'Admin' },
           ]}

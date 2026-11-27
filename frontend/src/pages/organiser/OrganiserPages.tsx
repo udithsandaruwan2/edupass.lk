@@ -32,14 +32,22 @@ export const OrganiserOverview: React.FC = () => {
   const daily = dailyRevenue(orders, 30);
   const revenue30 = daily.reduce((n, d) => n + d.value, 0);
   const upcoming = seminars.filter((s) => s.status === 'published' && isUpcoming(s));
+  const drafts = seminars.filter((s) => s.status === 'draft').length;
   const fill = upcoming.length ? Math.round(upcoming.reduce((n, s) => n + seminarStats(s, orders).fill, 0) / upcoming.length) : 0;
   const recent = orders.filter((o) => o.status === 'paid').slice(0, 6);
+  const next = upcoming[0];
+  const nextStats = next ? seminarStats(next, orders) : null;
+  const hasSales = revenue30 > 0 || recent.length > 0;
 
   return (
     <>
       <PageHeader
         title={organiser?.name ?? 'Organiser'}
-        description="Sales, seminars and check-in at a glance."
+        description={
+          next
+            ? `Next event ${formatDate(next.startsAt)} · focus on check-in and fill rate.`
+            : 'Create a seminar, publish it, then scan tickets at the door.'
+        }
         actions={
           <>
             <Button to="/organiser/check-in" variant="secondary"><ScanLine className="size-4" aria-hidden="true" />Check-in</Button>
@@ -48,23 +56,109 @@ export const OrganiserOverview: React.FC = () => {
         }
       />
       {organiser && !organiser.verified && (
-        <Notice tone="warning" className="mb-6">Your organiser account is <strong>awaiting review</strong>. You can create drafts now; publishing unlocks once an admin approves you.</Notice>
+        <Notice tone="warning" className="mb-6">
+          Your organiser account is <strong>awaiting review</strong>. You can create drafts now; publishing unlocks once an admin approves you.
+        </Notice>
       )}
-      <StatGrid>
-        <StatCard label="Revenue (30 days)" value={formatLKR(revenue30)} icon={CircleDollarSign} delta={{ value: changePct(months.map((m) => m.revenue)), period: 'last month' }} trend={months.map((m) => m.revenue)} to="/organiser/revenue" />
-        <StatCard label="Tickets sold" value={formatNumber(tickets.filter((t) => t.status !== 'cancelled').length)} icon={Ticket} delta={{ value: changePct(months.map((m) => m.tickets)), period: 'last month' }} trend={months.map((m) => m.tickets)} to="/organiser/attendees" />
-        <StatCard label="Upcoming seminars" value={String(upcoming.length)} icon={CalendarDays} hint={`${seminars.filter((s) => s.status === 'draft').length} drafts`} to="/organiser/seminars" />
-        <StatCard label="Average fill rate" value={`${fill}%`} icon={Gauge} hint="Upcoming seminars" to="/organiser/performance" />
-      </StatGrid>
+
+      <Card className="overflow-hidden">
+        <div className="border-b border-line px-5 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Today&apos;s focus</p>
+        </div>
+        {next && nextStats ? (
+          <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-brand">Next published seminar</p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-fg">{next.title}</h2>
+              <p className="mt-1 text-sm text-muted">
+                {formatDate(next.startsAt)} · {formatTime(next.startsAt)} · {next.venue}
+              </p>
+              <div className="mt-3 max-w-md">
+                <div className="mb-1 flex justify-between text-xs text-muted">
+                  <span>{nextStats.sold} / {nextStats.capacity} seats</span>
+                  <span>{nextStats.fill}% full</span>
+                </div>
+                <ProgressBar value={nextStats.sold} max={nextStats.capacity} label={`${next.title} seats sold`} />
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button to="/organiser/check-in" size="sm">
+                  <ScanLine className="size-4" aria-hidden="true" /> Open check-in
+                </Button>
+                <Button to={`/organiser/seminars/${next.id}/edit`} variant="secondary" size="sm">Edit seminar</Button>
+                <Button to="/organiser/bookings" variant="ghost" size="sm">Bookings</Button>
+              </div>
+            </div>
+            <div className="rounded-lg border border-line bg-surface-2 px-5 py-4 text-center">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Revenue (event)</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-fg">{formatLKR(nextStats.revenue)}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="p-5">
+            <EmptyState
+              icon={<CalendarPlus className="size-5" aria-hidden="true" />}
+              title="No upcoming published seminars"
+              description={drafts ? `You have ${drafts} draft${drafts === 1 ? '' : 's'}. Publish one to start selling.` : 'Create and publish a seminar to sell tickets and run check-in.'}
+              action={<Button to={drafts ? '/organiser/seminars' : '/organiser/seminars/new'} size="sm">{drafts ? 'Manage drafts' : 'Create seminar'}</Button>}
+              className="border-none py-8"
+            />
+          </div>
+        )}
+      </Card>
+
+      <div className="mt-6">
+        <StatGrid>
+          <StatCard label="Revenue (30 days)" value={formatLKR(revenue30)} icon={CircleDollarSign} delta={{ value: changePct(months.map((m) => m.revenue)), period: 'last month' }} trend={months.map((m) => m.revenue)} to="/organiser/revenue" />
+          <StatCard label="Tickets sold" value={formatNumber(tickets.filter((t) => t.status !== 'cancelled').length)} icon={Ticket} delta={{ value: changePct(months.map((m) => m.tickets)), period: 'last month' }} trend={months.map((m) => m.tickets)} to="/organiser/attendees" />
+          <StatCard label="Upcoming seminars" value={String(upcoming.length)} icon={CalendarDays} hint={`${drafts} drafts`} to="/organiser/seminars" />
+          <StatCard label="Average fill rate" value={`${fill}%`} icon={Gauge} hint="Upcoming seminars" to="/organiser/performance" />
+        </StatGrid>
+      </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <ChartCard title="Daily revenue" description="Ticket subtotals, last 30 days" table={{ headers: ['Day', 'Revenue'], rows: daily.map((d) => [d.label, formatLKR(d.value)]) }}>
-          <AreaChart data={daily} seriesName="Revenue" format={formatCompact} ariaLabel="Line chart of daily revenue over the last 30 days" />
-        </ChartCard>
+        {hasSales ? (
+          <ChartCard title="Daily revenue" description="Ticket subtotals, last 30 days" table={{ headers: ['Day', 'Revenue'], rows: daily.map((d) => [d.label, formatLKR(d.value)]) }}>
+            <AreaChart data={daily} seriesName="Revenue" format={formatCompact} ariaLabel="Line chart of daily revenue over the last 30 days" />
+          </ChartCard>
+        ) : (
+          <Card>
+            <CardHeader title="Getting started" />
+            <ul className="divide-y divide-line text-sm">
+              <li className="flex items-center justify-between gap-3 px-5 py-3">
+                <span>
+                  <span className="block font-semibold text-fg">Create a seminar</span>
+                  <span className="text-muted">Set venue, tickets, and publish when ready</span>
+                </span>
+                <Button to="/organiser/seminars/new" size="sm" variant="secondary">Create</Button>
+              </li>
+              <li className="flex items-center justify-between gap-3 px-5 py-3">
+                <span>
+                  <span className="block font-semibold text-fg">Complete public profile</span>
+                  <span className="text-muted">Shown on your organiser page</span>
+                </span>
+                <Button to="/organiser/profile" size="sm" variant="secondary">Profile</Button>
+              </li>
+              <li className="flex items-center justify-between gap-3 px-5 py-3">
+                <span>
+                  <span className="block font-semibold text-fg">Practice check-in</span>
+                  <span className="text-muted">Scan tickets at the venue</span>
+                </span>
+                <Button to="/organiser/check-in" size="sm" variant="secondary">Check-in</Button>
+              </li>
+            </ul>
+          </Card>
+        )}
         <Card>
           <CardHeader title="Latest bookings" actions={<Button to="/organiser/bookings" variant="ghost" size="sm">View all</Button>} />
           {recent.length === 0 ? (
-            <p className="p-5 text-sm text-muted">No bookings yet.</p>
+            <div className="p-5">
+              <EmptyState
+                icon={<Ticket className="size-5" aria-hidden="true" />}
+                title="No paid bookings yet"
+                description="When students buy tickets, new sales appear here."
+                className="border-none py-6"
+              />
+            </div>
           ) : (
             <ul className="divide-y divide-line">
               {recent.map((o) => (
@@ -84,11 +178,9 @@ export const OrganiserOverview: React.FC = () => {
         </Card>
       </div>
 
-      <Card className="mt-6">
-        <CardHeader title="Upcoming seminars" actions={<Button to="/organiser/seminars" variant="ghost" size="sm">Manage</Button>} />
-        {upcoming.length === 0 ? (
-          <div className="p-5"><EmptyState icon={<CalendarPlus className="size-5" aria-hidden="true" />} title="No upcoming seminars" description="Create your first seminar to start selling tickets." action={<Button to="/organiser/seminars/new" size="sm">Create seminar</Button>} className="border-none" /></div>
-        ) : (
+      {upcoming.length > 0 && (
+        <Card className="mt-6">
+          <CardHeader title="Upcoming seminars" actions={<Button to="/organiser/seminars" variant="ghost" size="sm">Manage</Button>} />
           <ul className="divide-y divide-line">
             {upcoming.slice(0, 5).map((s) => {
               const st = seminarStats(s, orders);
@@ -107,8 +199,8 @@ export const OrganiserOverview: React.FC = () => {
               );
             })}
           </ul>
-        )}
-      </Card>
+        </Card>
+      )}
     </>
   );
 };
@@ -116,7 +208,7 @@ export const OrganiserOverview: React.FC = () => {
 type ConfirmKind = 'publish' | 'unpublish' | 'cancel' | 'delete';
 
 export const SeminarManagementPage: React.FC = () => {
-  useDocumentTitle('Seminar management');
+  useDocumentTitle('Seminars');
   const { organiser, seminars, orders, tickets } = useOrganiser();
   const { patch, upsert, remove, setData, notify } = useData();
   const toast = useToast();
@@ -236,7 +328,7 @@ export const SeminarManagementPage: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Seminar management" description={`${seminars.length} seminars`} actions={<Button to="/organiser/seminars/new"><CalendarPlus className="size-4" aria-hidden="true" />Create seminar</Button>} />
+      <PageHeader title="Seminars" description={`${seminars.length} seminars`} actions={<Button to="/organiser/seminars/new"><CalendarPlus className="size-4" aria-hidden="true" />Create seminar</Button>} />
       {!canPublish && <Notice tone="warning" className="mb-4">Publishing is disabled until an admin approves your organiser account.</Notice>}
       <Card>
         <DataTable

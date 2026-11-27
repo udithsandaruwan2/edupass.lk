@@ -13,6 +13,7 @@ export type ApiCheckInTicket = {
   holderName: string;
   status: ApiTicketStatus;
   checkedInAt: string | null;
+  source?: 'CHECKOUT' | 'ADMIN_COMP';
 };
 
 export type CheckInResponse = {

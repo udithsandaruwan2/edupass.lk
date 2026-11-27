@@ -124,4 +124,38 @@ export class MailService {
       text: `Hi ${name},\n\nA lecturer profile was created for you under ${orgName} on EduPass.\n\n— EduPass`,
     });
   }
+
+  /** Counter desk: new student account with temporary password. */
+  counterWelcome(to: string, name: string, temporaryPassword: string) {
+    return this.send({
+      to,
+      subject: 'Your EduPass student account',
+      text: `Hi ${name},\n\nAn institute registered you on EduPass. Sign in with this email and temporary password:\n\n${temporaryPassword}\n\nChange it under Settings after you log in.\n\n— EduPass`,
+    });
+  }
+
+  /** Counter desk receipt (sale never fails if mail fails). */
+  counterReceipt(opts: {
+    to: string;
+    studentName: string;
+    orgName: string;
+    receiptNumber: string;
+    totalLkr: number;
+    tender: string;
+    lines: { description: string; amountLkr: number }[];
+    pending?: boolean;
+  }) {
+    const lineText = opts.lines
+      .map((l) => `• ${l.description}: LKR ${l.amountLkr}`)
+      .join('\n');
+    const status = opts.pending
+      ? 'Status: awaiting bank confirmation.'
+      : 'Status: paid.';
+    return this.send({
+      to: opts.to,
+      subject: `Receipt ${opts.receiptNumber} — ${opts.orgName}`,
+      text: `Hi ${opts.studentName},\n\nReceipt ${opts.receiptNumber} from ${opts.orgName}.\n\n${lineText}\n\nTotal: LKR ${opts.totalLkr}\nTender: ${opts.tender}\n${status}\n\nOpen EduPass → Class fees to see this on your account.\n\n— EduPass`,
+      html: `<p>Hi ${opts.studentName},</p><p>Receipt <strong>${opts.receiptNumber}</strong> from ${opts.orgName}.</p><ul>${opts.lines.map((l) => `<li>${l.description}: LKR ${l.amountLkr}</li>`).join('')}</ul><p><strong>Total: LKR ${opts.totalLkr}</strong><br/>Tender: ${opts.tender}<br/>${status}</p><p>Open EduPass → Class fees to see this on your account.</p><p>— EduPass</p>`,
+    });
+  }
 }

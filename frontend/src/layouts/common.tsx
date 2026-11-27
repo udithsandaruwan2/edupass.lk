@@ -29,7 +29,11 @@ export const RequireRole: React.FC<{ role: Role; children: React.ReactNode }> = 
     return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   }
   const allowed: Role[] =
-    role === 'organiser' ? ['organiser', 'scanner'] : [role];
+    role === 'organiser'
+      ? ['organiser', 'scanner']
+      : role === 'cashier'
+        ? ['cashier', 'organiser']
+        : [role];
   if (!allowed.includes(user.role)) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center p-4">

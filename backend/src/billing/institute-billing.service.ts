@@ -3,6 +3,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { LmsAccessService } from '../common/lms-access.service';
+import type { AuthUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateBatchDto,
@@ -17,6 +19,7 @@ export class InstituteBillingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly limits: PlanLimitService,
+    private readonly access: LmsAccessService,
   ) {}
 
   getUsage(organisationId: string) {
@@ -139,17 +142,42 @@ export class InstituteBillingService {
     });
   }
 
-  async createBatch(dto: CreateBatchDto) {
+  async createBatch(user: AuthUser, dto: CreateBatchDto) {
     await this.limits.assertCanCreateBatch(dto.organisationId);
-    return this.prisma.batch.create({
+    const batch = await this.prisma.batch.create({
       data: {
         organisationId: dto.organisationId,
         name: dto.name,
+        programme: dto.programme,
+        description: dto.description,
       },
     });
+    // A teacher who creates a course teaches it; owners/admins see everything anyway.
+    const membership = await this.prisma.staffMembership.findUnique({
+      where: {
+        userId_organisationId: {
+          userId: user.userId,
+          organisationId: dto.organisationId,
+        },
+      },
+    });
+    if (membership?.role === 'TEACHER') {
+      await this.prisma.batchStaff.create({
+        data: {
+          organisationId: dto.organisationId,
+          batchId: batch.id,
+          userId: user.userId,
+          role: 'LECTURER',
+        },
+      });
+    }
+    return batch;
   }
 
-  async createEnrollment(dto: CreateEnrollmentDto) {
+  async createEnrollment(user: AuthUser, dto: CreateEnrollmentDto) {
+    if (dto.batchId) {
+      await this.access.assertBatch(user, dto.organisationId, dto.batchId, 'manage');
+    }
     await this.limits.assertCanEnrollStudent(dto.organisationId);
     return this.prisma.instituteEnrollment.create({
       data: {
@@ -161,9 +189,10 @@ export class InstituteBillingService {
     });
   }
 
-  listBatches(organisationId: string) {
+  async listBatches(user: AuthUser, organisationId: string) {
+    const ids = await this.access.accessibleBatchIds(user, organisationId);
     return this.prisma.batch.findMany({
-      where: { organisationId },
+      where: { organisationId, ...(ids ? { id: { in: ids } } : {}) },
       orderBy: { createdAt: 'desc' },
     });
   }

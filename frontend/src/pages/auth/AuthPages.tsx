@@ -137,9 +137,9 @@ export const SelectAccountPage: React.FC = () => {
   const [params] = useSearchParams();
   const icons: Partial<Record<Role, typeof GraduationCap>> = { student: GraduationCap, organiser: Building2, admin: ShieldCheck };
   const blurbs: Partial<Record<Role, string>> = {
-    student: 'Book seminars, manage tickets and favourites.',
-    organiser: 'Lumina Academy — manage seminars, sales and check-in.',
-    admin: 'Oversee users, seminars, payments and content.',
+    student: 'Browse A/L seminars, keep QR tickets, learning, and calendar in one place.',
+    organiser: 'Publish seminars, track sales, and check students in at the door.',
+    admin: 'Approve organisers, review refunds, and watch platform health.',
   };
   if (!usingMocks) {
     return <Navigate to="/login" replace />;

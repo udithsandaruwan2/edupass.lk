@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { LifeBuoy, Save } from 'lucide-react';
+import { Bell, Heart, History, LifeBuoy, Save, ShoppingCart, User } from 'lucide-react';
+import { Link } from 'react-router';
+import { ProfileSection, ProfileShell } from '../../components/ProfileShell';
+import { SettingsHub, type SettingsLink } from '../../components/SettingsHub';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/Dialog';
 import { Input, Select, Switch, Textarea } from '../../components/ui/Field';
-import { Avatar, Card, CardHeader, Notice } from '../../components/ui/Primitives';
+import { Card, CardHeader, EmptyState, Notice } from '../../components/ui/Primitives';
 import { changePasswordRequest, updateProfileRequest } from '../../api/auth';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../contexts/AuthContext';
@@ -20,9 +23,18 @@ import { makeId } from '../../utils/random';
 import { email, minLength, password, phone, required, runValidators } from '../../utils/validation';
 import { useStudent } from './useStudent';
 
+const STUDENT_SETTINGS_LINKS: SettingsLink[] = [
+  { to: '/student/profile', title: 'Profile', description: 'Name, school, stream, and contact details', icon: User },
+  { to: '/student/history', title: 'History', description: 'Bookings, tickets attended, and payments', icon: History },
+  { to: '/student/saved', title: 'Saved seminars', description: 'Seminars you bookmarked while browsing', icon: Heart },
+  { to: '/cart', title: 'Cart & checkout', description: 'Tickets waiting to pay', icon: ShoppingCart },
+  { to: '/student/notifications', title: 'Notifications', description: 'Reminders and booking updates', icon: Bell },
+  { to: '/student/support', title: 'Help & support', description: 'FAQs and contact EduPass', icon: LifeBuoy },
+];
+
 export const StudentProfilePage: React.FC = () => {
   useDocumentTitle('Profile');
-  const { profile } = useStudent();
+  const { profile, tickets, orders } = useStudent();
   const { patch } = useData();
   const { login, user, usingMocks, refreshMe } = useAuth();
   const toast = useToast();
@@ -51,6 +63,8 @@ export const StudentProfilePage: React.FC = () => {
     joinedAt: new Date().toISOString(),
   };
   const set = (k: keyof typeof v) => (x: string) => setV({ ...v, [k]: x });
+  const upcomingTickets = tickets.filter((t) => t.upcoming).slice(0, 5);
+  const recentOrders = orders.slice(0, 5);
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,34 +97,101 @@ export const StudentProfilePage: React.FC = () => {
   })();
   };
 
+  const upcomingCount = tickets.filter((t) => t.upcoming).length;
+
   return (
-    <>
-      <PageHeader title="Personal profile" description="Organisers see your name on tickets and attendee lists." />
-      <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <Card className="h-fit p-6 text-center">
-          <Avatar name={v.name || displayProfile.name} size="xl" className="mx-auto" />
-          <p className="mt-3 font-semibold text-fg">{displayProfile.name}</p>
-          <p className="text-sm text-muted">{displayProfile.school || v.school}</p>
-          <p className="mt-3 text-xs text-muted">Member since {formatDate(displayProfile.joinedAt)}</p>
-          <div className="mt-2"><StatusBadge status={displayProfile.status} /></div>
-        </Card>
-        <Card>
-          <CardHeader title="Details" />
-          <form onSubmit={save} noValidate className="grid gap-4 p-5 sm:grid-cols-2">
-            <Input label="Full name" required value={v.name} onValueChange={set('name')} error={errors.name} className="sm:col-span-2" />
-            <Input label="Email" required type="email" value={v.email} onValueChange={set('email')} error={errors.email} />
-            <Input label="Mobile number" type="tel" value={v.phone} onValueChange={set('phone')} error={errors.phone} />
-            <Input label="School" required value={v.school} onValueChange={set('school')} error={errors.school} className="sm:col-span-2" />
-            <Select label="District" value={v.district} onValueChange={set('district')} options={['Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Galle', 'Matara', 'Kurunegala', 'Other'].map((d) => ({ value: d, label: d }))} />
-            <Select label="Stream" value={v.stream} onValueChange={set('stream')} options={['Commerce', 'Physical Science', 'Biological Science', 'Arts', 'Technology', 'O/L'].map((d) => ({ value: d, label: d }))} />
-            <Input label="Exam year" type="number" value={v.examYear} onValueChange={set('examYear')} />
-            <div className="flex items-end justify-end sm:col-span-2">
-              <Button type="submit" disabled={saving}><Save className="size-4" aria-hidden="true" />{saving ? 'Saving…' : 'Save changes'}</Button>
-            </div>
-          </form>
-        </Card>
+    <ProfileShell
+      name={v.name || displayProfile.name}
+      subtitle={displayProfile.email}
+      avatarName={v.name || displayProfile.name}
+      badge={<StatusBadge status={displayProfile.status} />}
+      meta={[
+        { label: 'School', value: v.school || displayProfile.school || '—' },
+        { label: 'District', value: v.district },
+        { label: 'Stream', value: v.stream },
+        { label: 'Exam year', value: v.examYear || String(displayProfile.examYear) },
+      ]}
+      actions={
+        <>
+          <Button to="/student/calendar" variant="secondary" size="sm">Calendar</Button>
+          <Button to="/student/tickets" variant="secondary" size="sm">My tickets</Button>
+          <Button to="/student/learning" variant="secondary" size="sm">Learning</Button>
+          <Button to="/student/settings" variant="ghost" size="sm">Settings</Button>
+        </>
+      }
+    >
+      <div className="grid gap-6 lg:grid-cols-2">
+        <ProfileSection title={`Upcoming tickets (${upcomingCount})`}>
+          {upcomingTickets.length === 0 ? (
+            <EmptyState
+              icon={<History className="size-5" aria-hidden="true" />}
+              title="No upcoming tickets"
+              description="Book a seminar and your QR tickets will show here."
+              action={<Button to="/seminars" size="sm">Browse seminars</Button>}
+              className="py-8"
+            />
+          ) : (
+            <>
+              <ul className="divide-y divide-line rounded-md border border-line">
+                {upcomingTickets.map((t) => (
+                  <li key={t.id}>
+                    <Link
+                      to={`/student/tickets/${t.id}`}
+                      className="flex items-center justify-between gap-3 p-3 text-sm transition-colors hover:bg-surface-2"
+                    >
+                      <span className="min-w-0 truncate font-medium text-fg">{t.seminar.title}</span>
+                      <StatusBadge status={t.status} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3">
+                <Button to="/student/tickets" variant="ghost" size="sm">All tickets</Button>
+              </div>
+            </>
+          )}
+        </ProfileSection>
+        <ProfileSection title={`Recent bookings (${orders.length})`}>
+          {recentOrders.length === 0 ? (
+            <EmptyState
+              icon={<ShoppingCart className="size-5" aria-hidden="true" />}
+              title="No bookings yet"
+              description="Paid orders and receipts appear in History."
+              action={<Button to="/seminars" size="sm">Find a seminar</Button>}
+              className="py-8"
+            />
+          ) : (
+            <>
+              <ul className="divide-y divide-line rounded-md border border-line">
+                {recentOrders.map((o) => (
+                  <li key={o.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                    <span className="min-w-0 truncate font-medium text-fg">{formatDate(o.createdAt)}</span>
+                    <StatusBadge status={o.status} />
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3">
+                <Button to="/student/history" variant="ghost" size="sm">Full history</Button>
+              </div>
+            </>
+          )}
+        </ProfileSection>
       </div>
-    </>
+      <ProfileSection title="Edit details" description="Organisers see your name on tickets and attendee lists. Password and notifications are under Settings.">
+        <form onSubmit={save} noValidate className="grid gap-4 sm:grid-cols-2">
+          <Input label="Full name" required value={v.name} onValueChange={set('name')} error={errors.name} className="sm:col-span-2" />
+          <Input label="Email" required type="email" value={v.email} onValueChange={set('email')} error={errors.email} />
+          <Input label="Mobile number" type="tel" value={v.phone} onValueChange={set('phone')} error={errors.phone} />
+          <Input label="School" required value={v.school} onValueChange={set('school')} error={errors.school} className="sm:col-span-2" />
+          <Select label="District" value={v.district} onValueChange={set('district')} options={['Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Galle', 'Matara', 'Kurunegala', 'Other'].map((d) => ({ value: d, label: d }))} />
+          <Select label="Stream" value={v.stream} onValueChange={set('stream')} options={['Commerce', 'Physical Science', 'Biological Science', 'Arts', 'Technology', 'O/L'].map((d) => ({ value: d, label: d }))} />
+          <Input label="Exam year" type="number" value={v.examYear} onValueChange={set('examYear')} />
+          <div className="flex items-end justify-end sm:col-span-2">
+            <Button type="submit" disabled={saving}><Save className="size-4" aria-hidden="true" />{saving ? 'Saving…' : 'Save changes'}</Button>
+          </div>
+        </form>
+      </ProfileSection>
+    </ProfileShell>
   );
 };
 
@@ -123,7 +204,10 @@ interface Prefs {
 }
 
 /** Account settings shared by students and organisers (preferences are stored per role). */
-export const AccountSettingsPage: React.FC<{ role: 'student' | 'organiser' }> = ({ role }) => {
+export const AccountSettingsPage: React.FC<{ role: 'student' | 'organiser'; embed?: boolean }> = ({
+  role,
+  embed = false,
+}) => {
   useDocumentTitle('Settings');
   const toast = useToast();
   const { theme, setTheme } = useTheme();
@@ -167,7 +251,19 @@ export const AccountSettingsPage: React.FC<{ role: 'student' | 'organiser' }> = 
 
   return (
     <>
-      <PageHeader title="Account settings" />
+      {!embed && role === 'student' && (
+        <>
+          <PageHeader
+            title="Settings"
+            description="Notifications, security, and appearance. Edit school and contact details on your profile."
+          />
+          <SettingsHub links={STUDENT_SETTINGS_LINKS} title="Account pages" />
+        </>
+      )}
+      {!embed && role !== 'student' && <PageHeader title="Account settings" />}
+      {embed && (
+        <h2 className="mb-3 mt-2 text-sm font-semibold uppercase tracking-wider text-muted">Account</h2>
+      )}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader title="Notifications" description="Choose how we keep you updated." />
