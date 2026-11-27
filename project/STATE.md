@@ -2,7 +2,7 @@
 project: "edupass.lk"
 phase: 6-release
 phase_name: "Release"
-status: g6_approved_on_main
+status: development_complete_awaiting_deploy_approval
 updated: "2026-11-27"
 owner: "human"
 gates:
@@ -12,8 +12,8 @@ gates:
   G3: approved 2026-11-10; ADR-0009 student Expo proposed 2026-11-12; Phase-10 CounterSale follows existing tuition/commerce ledgers (no new ADR required for M1)
   G4: approved through Phase 8; Phase-9 mobile plan proposed 2026-11-12; Phase-10 plan approved 2026-11-27 by human (T-060+ authorized)
   G5: approved 2026-11-10 by human (v0.1 web); Phase-10 merge-ready on development 2026-11-27
-  G6: approved 2026-11-27 by human — production cut development → main
-next_action: "Deploy FE (Netlify) + API from main; run ./scripts/staging-smoke.sh on production hosts. Phase 9 mobile / PayHere still gated."
+  G6: approved 2026-11-27 by human — production cut development → main (v0.5.0)
+next_action: "Paused — waiting for human approval to deploy FE/API from main (or start Phase 9 / PayHere)."
 ---
 
 # Project state
@@ -30,7 +30,7 @@ next_action: "Deploy FE (Netlify) + API from main; run ./scripts/staging-smoke.s
 
 ## Current focus
 
-**G6 approved.** `development` cut to **`main`** (v0.5.0). Deploy hosts and re-smoke with production origins.
+**Development complete** for authorized Phase 10 scope. Code on **`main`** as **v0.5.0**. Local dev servers stopped. **Waiting for human approval** before deploy or new phases.
 
 Still separate: Phase 9 mobile (needs G4 Phase-9), PayHere (Phase F).
 
