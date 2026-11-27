@@ -2,7 +2,7 @@
 
 > **Canonical checklist.** Updated **2026-11-27**.  
 > Detail: `project/05-plan.md` · Phase 10: `05-plan-phase10-production.md` · tasks: `project/05-plan/tasks/` · product: `docs/product/` · live state: `project/STATE.md`  
-> Branch tip: **`feat/backend/counter-pos`** → merge to `development` (G6 production still human)
+> Branch tip: **`main`** (G6 cut 2026-11-27 from `development`) · integration still `development`
 
 **Scoreboard**
 
@@ -10,14 +10,14 @@
 |---|---|---|
 | Gates G0–G5 (v0.1) | 6/6 | — |
 | G2/G4 Phase-8 deltas | 2/2 | — |
-| G6 production cut | — | 1 (human) |
+| G6 production cut | 1/1 | deploy hosts |
 | Build T-001…T-010 | 10/10 | — |
 | Phase 8 T-012…T-034 | 23/23 | — |
 | Phase 9 Student mobile (plan) | docs proposed | G1–G4 Phase-9 human |
 | Phase 9 build T-040…T-055 | 0/16 | after G4 |
-| FEAT-029 Campus LMS (T-057) | shipped with Phase 10 branch | — |
+| FEAT-029 Campus LMS (T-057) | shipped | — |
 | Phase 10 Counter / production (plan) | G1–G4 approved 2026-11-27 | — |
-| Phase 10 build T-060…T-082 | 23/23 | awaiting G6 human |
+| Phase 10 build T-060…T-082 | 23/23 | on main as 0.5.0 |
 | Phase F PayHere | — | 1 (held) |
 
 Legend: `[x]` done · `[ ]` open · `[~]` proposed / awaiting human
@@ -35,7 +35,7 @@ Legend: `[x]` done · `[ ]` open · `[~]` proposed / awaiting human
 - [x] **G4** Plan / build authorized T-001…T-010 (2026-11-10)
 - [x] **G4-delta** Phase 8 plan T-012…T-034 — approved 2026-11-12 by human
 - [x] **G5** Merge-ready v0.1 (2026-11-10)
-- [ ] **G6** Release to production — human only (does **not** freeze Phase 8)
+- [x] **G6** Release to production — approved 2026-11-27; `development` → `main` (v0.5.0)
 - [~] **G1–G4 Phase-9** Student mobile — docs proposed 2026-11-12 (awaiting human)
 - [x] **G1–G4 Phase-10** Production & Counter Ops — approved 2026-11-27 · `project/10-README.md`
 
@@ -171,8 +171,8 @@ Docs (no build until G4 Phase-9 approve):
 ### Human / ops
 
 - [x] Approve **G2/G4 Phase-8 deltas** (2026-11-12)
-- [ ] Human smoke QA on `development` (bank path + LMS + seats + admin CMS + Expo)
-- [ ] Approve **G6** → production cut (`main` only when you say so)
+- [x] Human smoke QA on `development` (bank path + LMS + seats + admin CMS + Expo) — 2026-11-27
+- [x] Approve **G6** → production cut (`main`) — 2026-11-27
 - [ ] Production API host + SMTP secrets on host (not in repo)
 - [~] Approve **Phase 9** G1–G4 (student mobile) — then build starts
 

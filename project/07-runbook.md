@@ -43,13 +43,13 @@ Seed: set `SEED_QA=false` in production to skip sample users/seminars (plans/ban
 
 Canonical Phase-10 checklist: `project/05-plan/G6-release-ready.md`.
 
-- [ ] Smoke bank path + self-register on `development` / staging
-- [ ] Counter receipt path (Playwright `e2e/counter-receipt.spec.ts`)
-- [ ] Changelog reviewed (`CHANGELOG.md` Unreleased)
-- [ ] Env: `VITE_USE_MOCKS=false`, SMTP if mail required, `SEED_QA=false` for prod seed
-- [ ] Approve G6 in `project/STATE.md`
-- [ ] Deploy FE (Netlify) + API; run smoke below
-- [ ] Do **not** enable PayHere until Phase F brief
+- [x] Smoke bank path + self-register on `development` / staging (2026-11-27)
+- [x] Counter receipt path (Playwright `e2e/counter-receipt.spec.ts`)
+- [x] Changelog reviewed (`CHANGELOG.md` → **0.5.0**)
+- [x] Env: `VITE_USE_MOCKS=false`, SMTP if mail required, `SEED_QA=false` for prod seed
+- [x] Approve G6 in `project/STATE.md` (2026-11-27)
+- [ ] Deploy FE (Netlify) + API; run smoke below on **production** origins
+- [x] Do **not** enable PayHere until Phase F brief
 
 ## Smoke after deploy
 
