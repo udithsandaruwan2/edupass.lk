@@ -69,3 +69,6 @@ coverage
 *.njsproj
 *.sln
 *.sw?
+
+# Local edupass skill logs
+.cursor/skills/start-edupass-dev/logs/
