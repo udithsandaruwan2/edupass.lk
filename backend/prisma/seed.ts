@@ -299,6 +299,7 @@ async function main() {
 
   // —— Institute: Horizon Institute (owner + teacher + scanner + cashier) ——
   const owner = await upsertUser('owner@edupass.lk', 'Horizon Owner');
+  const orgAdmin = await upsertUser('org-admin@edupass.lk', 'Horizon Org Admin');
   const teacher = await upsertUser('teacher@edupass.lk', 'Horizon Teacher');
   const scanner = await upsertUser('scanner@edupass.lk', 'Horizon Scanner');
   const cashier = await upsertUser('cashier@edupass.lk', 'Horizon Cashier');
@@ -323,6 +324,7 @@ async function main() {
     EntitlementCode.INSTITUTE,
   ]);
   await ensureMembership(owner.id, institute.id, StaffRole.OWNER);
+  await ensureMembership(orgAdmin.id, institute.id, StaffRole.ADMIN);
   await ensureMembership(teacher.id, institute.id, StaffRole.TEACHER);
   await ensureMembership(scanner.id, institute.id, StaffRole.SCANNER);
   await ensureMembership(cashier.id, institute.id, StaffRole.CASHIER);
@@ -806,15 +808,16 @@ async function main() {
   console.log('=== EduPass seed ready (API mode) ===');
   console.log(`Password for all accounts: ${SEED_PASSWORD}`);
   console.log('');
-  console.log('  admin@edupass.lk     → Platform admin');
-  console.log('  owner@edupass.lk     → Horizon Institute owner (organiser)');
-  console.log('  teacher@edupass.lk   → Institute teacher / LMS lecturer');
-  console.log('  moderator@edupass.lk → Course moderator (TA: grade + moderate)');
-  console.log('  student2/3@edupass.lk → Extra learners (join code HORIZON1)');
-  console.log('  scanner@edupass.lk   → QR gate scanner');
-  console.log('  cashier@edupass.lk   → Institute cashier');
-  console.log('  lecturer@edupass.lk  → Solo lecturer organiser');
-  console.log('  student@edupass.lk   → Student (tickets, fees, LMS)');
+  console.log('  admin@edupass.lk       → Platform admin');
+  console.log('  owner@edupass.lk       → Horizon Institute owner (organiser)');
+  console.log('  org-admin@edupass.lk   → Horizon Institute staff ADMIN');
+  console.log('  teacher@edupass.lk     → Institute teacher / LMS lecturer');
+  console.log('  moderator@edupass.lk   → Course moderator (TA: grade + moderate)');
+  console.log('  student2/3@edupass.lk  → Extra learners (join code HORIZON1)');
+  console.log('  scanner@edupass.lk     → QR gate scanner');
+  console.log('  cashier@edupass.lk     → Institute cashier');
+  console.log('  lecturer@edupass.lk    → Solo lecturer organiser');
+  console.log('  student@edupass.lk     → Student (tickets, fees, LMS)');
   console.log('');
   console.log('Published: al-economics-model-paper-day, al-combined-maths-revision');
   console.log('Set SEED_QA=false to seed plans/CMS only (no test users).');
